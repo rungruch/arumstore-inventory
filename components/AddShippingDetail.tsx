@@ -4,6 +4,7 @@ import { getFile, uploadFile } from "@/app/firebase/storage";
 import { Timestamp } from 'firebase/firestore';
 import { ModalTitle } from '@/components/enum'
 import { useAuth } from '@/app/contexts/AuthContext';
+import LoadingModal from "@/components/loading-modal";
 
 interface ShippingDetailsFormProps {
   transactionId: string;
@@ -62,6 +63,12 @@ export default function ShippingDetailsForm({
   const [shippingMethods, setShippingMethods] = useState<Array<{ value: string, label: string }>>([]);
   const { hasPermission, currentUser } = useAuth(); // Get hasPermission and currentUser from AuthContext
 
+  const [loadingModalState, setLoadingModalState] = useState({
+    isOpen: false,
+    title: "",
+    message: "",
+  });
+
   useEffect(() => {
     // Fetch shipping methods from Firestore
     const fetchShippingMethods = async () => {
@@ -83,57 +90,97 @@ export default function ShippingDetailsForm({
     };
   }, [onCancel]);
 
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (file.size <= 5 * 1024 * 1024) { // 5MB limit
+        setSelectedFile(file);
+        // When a new file is selected, clear the uploaded state so form submit will upload new image
+        setUploaded("");
+      } else {
+        setError('ขนาดไฟล์ต้องไม่เกิน 5MB');
+        e.target.value = '';
+      }
+    }
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    // If you want drag-and-drop support, add this handler to the drop area and call setSelectedFile, setUploaded("")
+    const files = e.dataTransfer.files;
+    if (files && files[0]) {
+      const file = files[0];
+      if (file.type.startsWith('image/')) {
+        if (file.size <= 5 * 1024 * 1024) {
+          setSelectedFile(file);
+          setUploaded("");
+        } else {
+          setError('ขนาดไฟล์ต้องไม่เกิน 5MB');
+        }
+      } else {
+        setError('กรุณาเลือกไฟล์รูปภาพเท่านั้น (.jpg, .jpeg, .png)');
+      }
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
     setError(null);
-
     try {
-      // Validate required fields
       if (!shippingDate || !shippingMethod || !recipientName) {
         setError('กรุณากรอกข้อมูลให้ครบ');
         setIsLoading(false);
         return;
       }
-
+      let imageUrl = uploaded;
+      if (selectedFile) {
+        setimageUploading(true);
+        setLoadingModalState({
+          isOpen: true,
+          title: "กำลังอัปโหลด",
+          message: "กำลังอัปโหลดรูปภาพ กรุณารอสักครู่...",
+        });
+        try {
+          const folder = "skuImages/";
+          const imagePath = await uploadFile(selectedFile, folder);
+          imageUrl = await getFile(imagePath);
+          setUploaded(imageUrl);
+        } catch (error) {
+          setModalState({
+            isOpen: true,
+            title: ModalTitle.ERROR,
+            message: `${error instanceof Error ? error.message : String(error)}`,
+          });
+          setimageUploading(false);
+          setIsLoading(false);
+          setLoadingModalState({ isOpen: false, title: "", message: "" });
+          return;
+        }
+        setimageUploading(false);
+      }
+      setLoadingModalState({
+        isOpen: true,
+        title: "กำลังบันทึก",
+        message: "กำลังบันทึกข้อมูล กรุณารอสักครู่...",
+      });
       await updateShippingDetails(transactionId, {
         shipping_date: new Date(shippingDate),
         shipping_method: shippingMethod,
         recipient_name: recipientName,
         tracking_number: trackingNumber || "",
-        image: uploaded || "",
+        image: imageUrl || "",
       }, currentUser?.displayName || currentUser?.email || 'Unknown User');
-
+      setLoadingModalState({ isOpen: false, title: "", message: "" });
       // Call success callback
       onSubmitSuccess();
     } catch (err) {
       console.error('Error saving shipping details:', err);
       setError('เกิดข้อผิดพลาดในการบันทึกข้อมูล');
+      setLoadingModalState({ isOpen: false, title: "", message: "" });
     } finally {
       setIsLoading(false);
-    }
-  };
-
-
-
-  const handleUpload = async () => {
-    if (!selectedFile) return;
-
-    setimageUploading(true);
-    try {
-      const folder = "skuImages/";
-      const imagePath = await uploadFile(selectedFile, folder);
-      const imageUrl = await getFile(imagePath);
-      setUploaded(imageUrl);
-    } catch (error) {
-      console.error("Upload failed:", error);
-      setModalState({
-        isOpen: true,
-        title: ModalTitle.ERROR,
-        message: `${error instanceof Error ? error.message : String(error)}`,
-      });
-    } finally {
-      setimageUploading(false);
     }
   };
 
@@ -231,6 +278,8 @@ export default function ShippingDetailsForm({
                 <div
                   className="border-2 border-dashed border-gray-300 rounded-lg p-6 flex flex-col items-center justify-center cursor-pointer hover:bg-gray-100 transition"
                   onClick={() => inputRef.current?.click()}
+                  onDrop={handleDrop}
+                  onDragOver={(e) => e.preventDefault()}
                 >
                   {selectedFile ? (
                     <img
@@ -268,24 +317,8 @@ export default function ShippingDetailsForm({
                   type="file"
                   ref={inputRef}
                   className="hidden"
-                  onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
+                  onChange={handleFileSelect}
                 />
-
-                {selectedFile && (
-                  <button
-                    className={`mt-4 text-white px-4 py-2 rounded-md shadow-md transition w-full ${imageUploading ? "bg-gray-500 cursor-not-allowed" : "bg-green-600 hover:bg-green-700"
-                      }`}
-                    type="button"
-                    onClick={handleUpload}
-                    disabled={imageUploading}
-                  >
-                    {imageUploading ? "กำลังอัพโหลด..." : "อัปโหลดรูปภาพ"}
-                  </button>
-                )}
-
-                {uploaded && (
-                  <p className="mt-4 text-green-600 font-medium">อัปโหลดสำเร็จ!</p>
-                )}
               </div>
                 <div className="flex justify-end space-x-2 mt-6 pt-4 border-t border-gray-200 dark:border-zinc-600">
                 <button
@@ -305,13 +338,18 @@ export default function ShippingDetailsForm({
                   }`}
                   disabled={isLoading || imageUploading}
                 >
-                  {isLoading ? 'กำลังบันทึก...' : 'บันทึกข้อมูล'}
+                  {isLoading || imageUploading ? 'กำลังบันทึก...' : 'บันทึกข้อมูล'}
                 </button>
                 </div>
             </>
           )}
         </form>
       </div>
+      <LoadingModal
+        isOpen={loadingModalState.isOpen}
+        title={loadingModalState.title}
+        message={loadingModalState.message}
+      />
     </div>
   );
 }

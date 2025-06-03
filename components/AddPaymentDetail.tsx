@@ -5,6 +5,8 @@ import { Timestamp } from 'firebase/firestore';
 import { ModalTitle } from '@/components/enum'
 import { PaymentStatus, PaymentStatusDisplay } from '@/app/firebase/enum';
 import { useAuth } from '@/app/contexts/AuthContext';
+import LoadingModal from "@/components/loading-modal";
+import Modal from "@/components/modal";
 
 interface ShippingDetailsFormProps {
     transactionId: string;
@@ -61,6 +63,11 @@ export default function PaymentDetailsForm({
         title: "",
         message: "",
     });
+    const [loadingModalState, setLoadingModalState] = useState({
+        isOpen: false,
+        title: "",
+        message: "",
+    });
     const [isDragging, setIsDragging] = useState(false);
     const [imageLoadError, setImageLoadError] = useState(false);
     const [imageLoading, setImageLoading] = useState(true);
@@ -105,13 +112,13 @@ export default function PaymentDetailsForm({
         e.preventDefault();
         setIsLoading(true);
         setError(null);
+        let imageUrl = uploaded;
         try {
             if (!paymentDate || !paymentAmount || !paymentMethod) {
                 setError('กรุณากรอกข้อมูลให้ครบ');
                 setIsLoading(false);
                 return;
             }
-
             // Validate refund amount doesn't exceed original payment
             if ((newPaymentStatus === PaymentStatus.PENDING_REFUND || newPaymentStatus === PaymentStatus.REFUNDED) && 
                 paymentAmount > shouldPayAmount) {
@@ -119,7 +126,36 @@ export default function PaymentDetailsForm({
                 setIsLoading(false);
                 return;
             }
-
+            if (selectedFile) {
+                setimageUploading(true);
+                setLoadingModalState({
+                    isOpen: true,
+                    title: "กำลังอัปโหลด",
+                    message: "กำลังอัปโหลดรูปภาพ กรุณารอสักครู่...",
+                });
+                try {
+                    const folder = "skuImages/";
+                    const imagePath = await uploadFile(selectedFile, folder);
+                    imageUrl = await getFile(imagePath);
+                    setUploaded(imageUrl);
+                } catch (error) {
+                    setModalState({
+                        isOpen: true,
+                        title: ModalTitle.ERROR,
+                        message: `${error instanceof Error ? error.message : String(error)}`,
+                    });
+                    setimageUploading(false);
+                    setIsLoading(false);
+                    setLoadingModalState({ isOpen: false, title: "", message: "" });
+                    return;
+                }
+                setimageUploading(false);
+            }
+            setLoadingModalState({
+                isOpen: true,
+                title: "กำลังบันทึก",
+                message: "กำลังบันทึกข้อมูล กรุณารอสักครู่...",
+            });
             // Auto-set PENDING payments to COMPLETED and PENDING_REFUND to REFUNDED when updating payment details
             const finalPaymentStatus = currentPaymentStatus === PaymentStatus.PENDING 
                 ? PaymentStatus.COMPLETED 
@@ -133,14 +169,15 @@ export default function PaymentDetailsForm({
                 {
                     payment_date: new Date(paymentDate),
                     payment_amount: paymentAmount,
-                    image: uploaded || "",
+                    image: imageUrl || "",
                 },
                currentUser?.displayName  || currentUser?.email || 'Unknown User');
-
+            setLoadingModalState({ isOpen: false, title: "", message: "" });
             onSubmitSuccess();
         } catch (err) {
             console.error('Error saving payment details:', err);
             setError('เกิดข้อผิดพลาดในการบันทึกข้อมูล');
+            setLoadingModalState({ isOpen: false, title: "", message: "" });
         } finally {
             setIsLoading(false);
         }
@@ -195,6 +232,8 @@ export default function PaymentDetailsForm({
             if (file.type.startsWith('image/')) {
                 if (file.size <= 5 * 1024 * 1024) { // 5MB limit
                     setSelectedFile(file);
+                    setError(null);
+                    setUploaded(""); // Clear uploaded when new file is dropped
                 } else {
                     setError('ขนาดไฟล์ต้องไม่เกิน 5MB');
                 }
@@ -210,6 +249,8 @@ export default function PaymentDetailsForm({
             if (file.size <= 5 * 1024 * 1024) { // 5MB limit
                 setSelectedFile(file);
                 setError(null); // Clear any previous errors
+                // When a new file is selected, clear the uploaded state so form submit will upload new image
+                setUploaded("");
             } else {
                 setError('ขนาดไฟล์ต้องไม่เกิน 5MB');
                 e.target.value = ''; // Clear the input
@@ -563,37 +604,6 @@ export default function PaymentDetailsForm({
                                         onChange={handleFileSelect}
                                     />
 
-                                    {/* Upload Button */}
-                                    {selectedFile && (
-                                        <button
-                                            className={`w-full py-3 px-4 rounded-lg font-medium transition-all duration-200 flex items-center justify-center gap-2 ${
-                                                imageUploading 
-                                                    ? "bg-gray-400 dark:bg-gray-600 text-white cursor-not-allowed" 
-                                                    : "bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800 text-white shadow-lg hover:shadow-xl transform hover:-translate-y-0.5"
-                                            }`}
-                                            type="button"
-                                            onClick={handleUpload}
-                                            disabled={imageUploading}
-                                        >
-                                            {imageUploading ? (
-                                                <>
-                                                    <svg className="animate-spin w-5 h-5" fill="none" viewBox="0 0 24 24">
-                                                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                                                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                                                    </svg>
-                                                    กำลังอัพโหลด...
-                                                </>
-                                            ) : (
-                                                <>
-                                                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-                                                    </svg>
-                                                    อัปโหลดรูปภาพ
-                                                </>
-                                            )}
-                                        </button>
-                                    )}
-
                                     {/* Success Message */}
                                     {uploaded && !selectedFile && (
                                         <div className="flex items-center gap-2 p-3 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg">
@@ -626,7 +636,7 @@ export default function PaymentDetailsForm({
                                     }`}
                                     disabled={isLoading || imageUploading}
                                 >
-                                    {isLoading ? 'กำลังบันทึก...' : 
+                                    {isLoading || imageUploading ? 'กำลังบันทึก...' :
                                         newPaymentStatus === PaymentStatus.PENDING_REFUND ? 'ส่งคำขอคืนเงิน' :
                                         newPaymentStatus === PaymentStatus.REFUNDED ? 'ยืนยันการคืนเงิน' :
                                         newPaymentStatus === PaymentStatus.COMPLETED ? 'ยืนยันการชำระเงิน' :
@@ -636,6 +646,18 @@ export default function PaymentDetailsForm({
                         </>
                     )}
                 </form>
+
+                <Modal 
+                    isOpen={modalState.isOpen} 
+                    onClose={() => setModalState({ ...modalState, isOpen: false })} 
+                    title={modalState.title} 
+                    message={modalState.message}
+                />
+                <LoadingModal
+                    isOpen={loadingModalState.isOpen}
+                    title={loadingModalState.title}
+                    message={loadingModalState.message}
+                />
             </div>
         </div>
     );

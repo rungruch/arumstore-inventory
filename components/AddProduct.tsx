@@ -3,6 +3,7 @@ import { useRef,useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { generateRandomSKU, createProduct, getProductCategory, getProductWarehouse } from "@/app/firebase/firestore";
 import Modal from "@/components/modal";
+import LoadingModal from "@/components/loading-modal";
 import { ModalTitle } from '@/components/enum'
 import { getFile, uploadFile } from "@/app/firebase/storage";
 import {
@@ -50,6 +51,12 @@ import { ProductStatus } from "@/app/firebase/enum";
     
     // Modal state
     const [modalState, setModalState] = useState({
+        isOpen: false,
+        title: "",
+        message: "",
+    });
+
+    const [loadingModalState, setLoadingModalState] = useState({
         isOpen: false,
         title: "",
         message: "",
@@ -126,32 +133,64 @@ import { ProductStatus } from "@/app/firebase/enum";
             });
             return;
         }
-    
+
         try {
             setIsSubmitting(true);
             setValidationError("");
-    
+
+            let imageUrl = uploaded;
+            if (selectedFile && !uploaded) {
+                setimageUploading(true);
+                setLoadingModalState({
+                    isOpen: true,
+                    title: "กำลังอัปโหลด",
+                    message: "กำลังอัปโหลดรูปภาพ กรุณารอสักครู่...",
+                });
+                try {
+                    const folder = "skuImages/";
+                    const imagePath = await uploadFile(selectedFile, folder);
+                    imageUrl = await getFile(imagePath);
+                    setUploaded(imageUrl);
+                } catch (uploadError) {
+                    setModalState({
+                        isOpen: true,
+                        title: ModalTitle.ERROR,
+                        message: `การอัปโหลดรูปภาพล้มเหลว: ${uploadError instanceof Error ? uploadError.message : String(uploadError)}`,
+                    });
+                    setimageUploading(false);
+                    setIsSubmitting(false);
+                    setLoadingModalState({ isOpen: false, title: "", message: "" });
+                    return;
+                }
+                setimageUploading(false);
+            }
+
+            setLoadingModalState({
+                isOpen: true,
+                title: "กำลังบันทึก",
+                message: "กำลังบันทึกข้อมูลสินค้า กรุณารอสักครู่...",
+            });
+
             const formattedProductData = {
                 sku: productState.productCode,
-                sku_image: uploaded || "",
+                sku_image: imageUrl || "",
                 barcode: productState.qrBarcode,
                 name: productState.productName,
                 description: productState.description,
                 category: productState.productCategory || "others",
                 unit_type: productState.unit,
-                warehouse: [productState.warehouse], // Added warehouse field as an array
+                warehouse: [productState.warehouse],
                 price: {
                     buy_price: productState.purchasePrice,
                     sell_price: productState.sellingPrice,
                     buy_price_average: productState.purchasePrice,
                 },
                 stocks: {
-                    [productState.warehouse]: productState.openingStock, // Warehouse stock mapping
+                    [productState.warehouse]: productState.openingStock,
                 },
                 pending_stock: {
                     [productState.warehouse]: 0,
                 },
-                
                 delivery_details: {
                     height_cm: productState.height,
                     length_cm: productState.length,
@@ -162,10 +201,9 @@ import { ProductStatus } from "@/app/firebase/enum";
                 created_date: Timestamp.now(),
                 updated_date: Timestamp.now(),
             };
-    
+
             await createProduct(formattedProductData);
-    
-            // Reset form
+
             setProductState({
                 productName: "",
                 productCategory: "",
@@ -182,10 +220,10 @@ import { ProductStatus } from "@/app/firebase/enum";
                 openingStock: 0,
                 warehouse: "คลังสินค้าหลัก",
             });
-    
-            // Generate a new SKU for the next product
+            setSelectedFile(null);
+            setUploaded("");
             generateSKU();
-    
+            setLoadingModalState({ isOpen: false, title: "", message: "" });
         } catch (error) {
             setValidationError("เกิดข้อผิดพลาด: " + String(error));
             setModalState({
@@ -193,6 +231,7 @@ import { ProductStatus } from "@/app/firebase/enum";
                 title: ModalTitle.ERROR,
                 message: `${error instanceof Error ? error.message : String(error)}`,
             });
+            setLoadingModalState({ isOpen: false, title: "", message: "" });
         } finally {
             setIsSubmitting(false);
             if (trigger !== undefined && setTrigger !== undefined) {
@@ -245,6 +284,11 @@ import { ProductStatus } from "@/app/firebase/enum";
             onClose={closeModal} 
             title={modalState.title} 
             message={modalState.message}
+        />
+        <LoadingModal
+            isOpen={loadingModalState.isOpen}
+            title={loadingModalState.title}
+            message={loadingModalState.message}
         />
             <div className="p-6 rounded-lg shadow-lg w-full mx-auto bg-white dark:bg-zinc-800">
                 <h1 className="text-2xl font-bold mb-4">เพิ่มสินค้า</h1>
@@ -319,19 +363,6 @@ import { ProductStatus } from "@/app/firebase/enum";
                 onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
             />
 
-            {selectedFile && (
-                <button
-                    className={`mt-4 text-white px-4 py-2 rounded-md shadow-md transition w-full ${
-                        imageUploading ? "bg-gray-500 cursor-not-allowed" : "bg-green-600 hover:bg-green-700"
-                    }`}
-                    type="button"
-                    onClick={handleUpload}
-                    disabled={imageUploading}
-                >
-                    {imageUploading ? "กำลังอัพโหลด..." : "อัปโหลดรูปภาพ"}
-                </button>
-            )}
-
             {uploaded && (
                 <p className="mt-4 text-green-600 font-medium">อัปโหลดสำเร็จ!</p>
             )}
@@ -380,8 +411,8 @@ import { ProductStatus } from "@/app/firebase/enum";
                     </div>
                     {validationError && <p className="text-red-500 text-sm mb-4">{validationError}</p>}
                     <div className="flex justify-end space-x-2">
-                        <button type="submit" className={`px-6 py-2.5 rounded-lg rounded-md text-white ${isSubmitting ? "bg-gray-500 cursor-not-allowed" : "bg-black hover:bg-gray-800"} transition`} disabled={isSubmitting}>
-                            {isSubmitting ? "กำลังโหลด..." : "ตกลง"}
+                        <button type="submit" className={`px-6 py-2.5 rounded-lg rounded-md text-white ${isSubmitting || imageUploading ? "bg-gray-500 cursor-not-allowed" : "bg-black hover:bg-gray-800"} transition`} disabled={isSubmitting || imageUploading}>
+                            {imageUploading ? "กำลังอัปโหลดรูปภาพ..." : isSubmitting ? "กำลังโหลด..." : "ตกลง"}
                         </button>
                     </div>
                 </form>

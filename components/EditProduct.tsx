@@ -5,11 +5,8 @@ import {getProductByID, updateProductbyId, getProductCategory } from "@/app/fire
 import Modal from "@/components/modal";
 import { ModalTitle } from '@/components/enum'
 import { getFile, uploadFile } from "@/app/firebase/storage";
-import {
-    or,
-    Timestamp
-  } from "firebase/firestore";
 import { Products } from "@/app/firebase/interfaces";
+import LoadingModal from "@/components/loading-modal";
 
   export default function AddProductForm({
     trigger,
@@ -51,6 +48,12 @@ import { Products } from "@/app/firebase/interfaces";
     
     // Modal state
     const [modalState, setModalState] = useState({
+        isOpen: false,
+        title: "",
+        message: "",
+    });
+
+    const [loadingModalState, setLoadingModalState] = useState({
         isOpen: false,
         title: "",
         message: "",
@@ -136,7 +139,38 @@ import { Products } from "@/app/firebase/interfaces";
         try {
             setIsSubmitting(true);
             setValidationError("");
-    
+            // Use uploaded, or fallback to original image if not changed
+            let imageUrl = uploaded || originalProductData?.sku_image || "";
+            if (selectedFile && !uploaded) {
+                setimageUploading(true);
+                setLoadingModalState({
+                    isOpen: true,
+                    title: "กำลังอัปโหลด",
+                    message: "กำลังอัปโหลดรูปภาพ กรุณารอสักครู่...",
+                });
+                try {
+                    const folder = "skuImages/";
+                    const imagePath = await uploadFile(selectedFile, folder);
+                    imageUrl = await getFile(imagePath);
+                    setUploaded(imageUrl);
+                } catch (error) {
+                    setModalState({
+                        isOpen: true,
+                        title: ModalTitle.ERROR,
+                        message: `${error instanceof Error ? error.message : String(error)}`,
+                    });
+                    setimageUploading(false);
+                    setIsSubmitting(false);
+                    setLoadingModalState({ isOpen: false, title: "", message: "" });
+                    return;
+                }
+                setimageUploading(false);
+            }
+            setLoadingModalState({
+                isOpen: true,
+                title: "กำลังบันทึก",
+                message: "กำลังบันทึกข้อมูลสินค้า กรุณารอสักครู่...",
+            });
             let newProductData = originalProductData;
             if (newProductData) {
                 newProductData.name = productState.productName;
@@ -150,7 +184,7 @@ import { Products } from "@/app/firebase/interfaces";
                 newProductData.delivery_details.width_cm = productState.width;
                 newProductData.delivery_details.length_cm = productState.length;
                 newProductData.delivery_details.height_cm = productState.height;
-                newProductData.sku_image = uploaded;
+                newProductData.sku_image = imageUrl;
                 newProductData.barcode = productState.qrBarcode;
             }
     
@@ -171,7 +205,7 @@ import { Products } from "@/app/firebase/interfaces";
                 length: 0,
                 height: 0,
             });
-    
+            setLoadingModalState({ isOpen: false, title: "", message: "" });
         } catch (error) {
             setValidationError("เกิดข้อผิดพลาด: " + String(error));
             setModalState({
@@ -179,6 +213,7 @@ import { Products } from "@/app/firebase/interfaces";
                 title: ModalTitle.ERROR,
                 message: `${error instanceof Error ? error.message : String(error)}`,
             });
+            setLoadingModalState({ isOpen: false, title: "", message: "" });
         } finally {
             setIsSubmitting(false);
             if (trigger !== undefined && setTrigger !== undefined) {
@@ -203,27 +238,6 @@ import { Products } from "@/app/firebase/interfaces";
         }));
     };
 
-    const handleUpload = async () => {
-        if (!selectedFile) return;
-
-        setimageUploading(true);
-        try {
-            const folder = "skuImages/";
-            const imagePath = await uploadFile(selectedFile, folder);
-            const imageUrl = await getFile(imagePath);
-            setUploaded(imageUrl);
-        } catch (error) {
-            console.error("Upload failed:", error);
-            setModalState({
-                isOpen: true,
-                title: ModalTitle.ERROR,
-                message: `${error instanceof Error ? error.message : String(error)}`,
-            });
-        } finally {
-            setimageUploading(false);
-        }
-    };
-
     return (
         <>
         <Modal 
@@ -231,6 +245,11 @@ import { Products } from "@/app/firebase/interfaces";
             onClose={closeModal} 
             title={modalState.title} 
             message={modalState.message}
+        />
+        <LoadingModal
+            isOpen={loadingModalState.isOpen}
+            title={loadingModalState.title}
+            message={loadingModalState.message}
         />
             <div className="p-6 rounded-lg shadow-lg w-full mx-auto bg-white dark:bg-zinc-800">
                 <h1 className="text-2xl font-bold mb-4">แก้ไขรายละเอียดสินค้า</h1>
@@ -305,19 +324,6 @@ import { Products } from "@/app/firebase/interfaces";
                 onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
             />
 
-            {selectedFile && (
-                <button
-                    className={`mt-4 text-white px-4 py-2 rounded-md shadow-md transition w-full ${
-                        imageUploading ? "bg-gray-500 cursor-not-allowed" : "bg-green-600 hover:bg-green-700"
-                    }`}
-                    type="button"
-                    onClick={handleUpload}
-                    disabled={imageUploading}
-                >
-                    {imageUploading ? "กำลังอัพโหลด..." : "อัปโหลดรูปภาพ"}
-                </button>
-            )}
-
             {originalProductData?.sku_image && !uploaded && (
                 <>
                 <img
@@ -349,8 +355,8 @@ import { Products } from "@/app/firebase/interfaces";
                     </div>
                     {validationError && <p className="text-red-500 text-sm mb-4">{validationError}</p>}
                     <div className="flex justify-end space-x-2">
-                        <button type="submit" className={`px-6 py-2.5 rounded-lg text-white ${isSubmitting ? "bg-gray-500 cursor-not-allowed" : "bg-black hover:bg-gray-800"} transition`} disabled={isSubmitting}>
-                            {isSubmitting ? "กำลังโหลด..." : "ตกลง"}
+                        <button type="submit" className={`px-6 py-2.5 rounded-lg text-white ${isSubmitting || imageUploading ? "bg-gray-500 cursor-not-allowed" : "bg-black hover:bg-gray-800"} transition`} disabled={isSubmitting || imageUploading}>
+                            {isSubmitting || imageUploading ? "กำลังบันทึก..." : "ตกลง"}
                         </button>
                     </div>
                 </form>
