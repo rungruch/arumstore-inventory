@@ -3,7 +3,7 @@
 import { getContactsPaginated, getTotalContactsCount, getContactsByName, deleteContact, getContactGroups, getContactsByGroup } from "@/app/firebase/firestore";
 import { useState, useEffect } from "react";
 import FlexTable from "@/components/FlexTable";
-import { ChevronLeft, ChevronRight } from "lucide-react"
+import { ChevronLeft, ChevronRight, FileSpreadsheet } from "lucide-react"
 import AddContactPopup from "@/components/AddContact";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import Modal from "@/components/modal";
@@ -11,6 +11,7 @@ import { ModalTitle } from '@/components/enum';
 import { EditContactPopup } from "@/components/AddContact";
 import Link from "next/link";
 import { useAuth } from '@/app/contexts/AuthContext';
+import ImportContactsFromExcel from "@/components/ImportContactsFromExcel";
 
 export default function ContactsPage() {
   const [search, setSearch] = useState("");
@@ -42,6 +43,9 @@ export default function ContactsPage() {
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [totalData, setTotalData] = useState(0);
   const { hasPermission } = useAuth();
+  
+  // Import modal state
+  const [showImportModal, setShowImportModal] = useState(false);
 
   // Fetch contact groups from Firebase using the imported function
   useEffect(() => {
@@ -234,6 +238,29 @@ export default function ContactsPage() {
       contact={editContact}
       onSuccess={refreshContactsList}
     />
+    
+    {/* Import Modal */}
+    {showImportModal && (
+      <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-auto">
+          <div className="p-6">
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="text-xl font-bold text-gray-900 dark:text-white">นำเข้ารายชื่อลูกค้าจากไฟล์ Excel</h2>
+              <button
+                onClick={() => setShowImportModal(false)}
+                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+              >
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"></path>
+                </svg>
+              </button>
+            </div>
+            <ImportContactsFromExcel onImportSuccess={refreshContactsList} />
+          </div>
+        </div>
+      </div>
+    )}
+    
     <Modal
       isOpen={modalState.isOpen}
       onClose={() => setModalState(prev => ({ ...prev, isOpen: false }))}
@@ -251,12 +278,21 @@ export default function ContactsPage() {
           </h2>
         </div>
         {hasPermission('customers', 'create') && (
-          <button
-            onClick={togglePopup}
-            className="text-white py-3 px-4 sm:px-6 rounded-lg bg-gradient-to-r from-slate-700 to-slate-800 hover:from-slate-800 hover:to-slate-900 dark:from-slate-600 dark:to-slate-700 dark:hover:from-slate-700 dark:hover:to-slate-800 transition-all duration-300 shadow-lg hover:shadow-xl transform hover:scale-105 font-semibold tracking-wide text-sm sm:text-base whitespace-nowrap"
-          >
-            เพิ่มผู้ติดต่อ
-          </button>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <button
+              onClick={() => setShowImportModal(true)}
+              className="text-white py-3 px-4 sm:px-6 rounded-lg bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 dark:from-emerald-500 dark:to-emerald-600 dark:hover:from-emerald-600 dark:hover:to-emerald-700 transition-all duration-300 shadow-lg hover:shadow-xl transform hover:scale-105 font-semibold tracking-wide text-sm sm:text-base whitespace-nowrap flex items-center gap-2"
+            >
+              <FileSpreadsheet className="w-4 h-4" />
+              นำเข้าจาก Excel
+            </button>
+            <button
+              onClick={togglePopup}
+              className="text-white py-3 px-4 sm:px-6 rounded-lg bg-gradient-to-r from-slate-700 to-slate-800 hover:from-slate-800 hover:to-slate-900 dark:from-slate-600 dark:to-slate-700 dark:hover:from-slate-700 dark:hover:to-slate-800 transition-all duration-300 shadow-lg hover:shadow-xl transform hover:scale-105 font-semibold tracking-wide text-sm sm:text-base whitespace-nowrap"
+            >
+              เพิ่มผู้ติดต่อ
+            </button>
+          </div>
         )}
       </div>
 
