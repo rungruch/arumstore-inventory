@@ -540,26 +540,23 @@ export const getExpenseTransactionsCount = async (
 
 // Export Functions for Finance Transactions (No Pagination Limits)
 export const getAllIncomeTransactionsForExport = async (
-  startDate?: Date, 
-  endDate?: Date
+  startDate: Date, 
+  endDate: Date
 ): Promise<IncomeTransaction[]> => {
   try {
     const transactionsRef = collection(db, "finance_transactions");
     
-    let conditions = [where("transaction_type", "==", finance_transaction_type.INCOME)];
+    // Date range filters are required
+    const startOfDay = new Date(startDate);
+    startOfDay.setHours(0, 0, 0, 0);
+    const endOfDay = new Date(endDate);
+    endOfDay.setHours(23, 59, 59, 999);
     
-    // Add date range filters if provided
-    if (startDate) {
-      const startOfDay = new Date(startDate);
-      startOfDay.setHours(0, 0, 0, 0);
-      conditions.push(where("created_date", ">=", Timestamp.fromDate(startOfDay)));
-    }
-    
-    if (endDate) {
-      const endOfDay = new Date(endDate);
-      endOfDay.setHours(23, 59, 59, 999);
-      conditions.push(where("created_date", "<=", Timestamp.fromDate(endOfDay)));
-    }
+    let conditions = [
+      where("transaction_type", "==", finance_transaction_type.INCOME),
+      where("created_date", ">=", Timestamp.fromDate(startOfDay)),
+      where("created_date", "<=", Timestamp.fromDate(endOfDay))
+    ];
     
     const q = query(
       transactionsRef, 
@@ -583,26 +580,23 @@ export const getAllIncomeTransactionsForExport = async (
 };
 
 export const getAllExpenseTransactionsForExport = async (
-  startDate?: Date, 
-  endDate?: Date
+  startDate: Date, 
+  endDate: Date
 ): Promise<ExpenseTransaction[]> => {
   try {
     const transactionsRef = collection(db, "finance_transactions");
     
-    let conditions = [where("transaction_type", "==", finance_transaction_type.EXPENSE)];
+    // Date range filters are required
+    const startOfDay = new Date(startDate);
+    startOfDay.setHours(0, 0, 0, 0);
+    const endOfDay = new Date(endDate);
+    endOfDay.setHours(23, 59, 59, 999);
     
-    // Add date range filters if provided
-    if (startDate) {
-      const startOfDay = new Date(startDate);
-      startOfDay.setHours(0, 0, 0, 0);
-      conditions.push(where("created_date", ">=", Timestamp.fromDate(startOfDay)));
-    }
-    
-    if (endDate) {
-      const endOfDay = new Date(endDate);
-      endOfDay.setHours(23, 59, 59, 999);
-      conditions.push(where("created_date", "<=", Timestamp.fromDate(endOfDay)));
-    }
+    let conditions = [
+      where("transaction_type", "==", finance_transaction_type.EXPENSE),
+      where("created_date", ">=", Timestamp.fromDate(startOfDay)),
+      where("created_date", "<=", Timestamp.fromDate(endOfDay))
+    ];
     
     const q = query(
       transactionsRef, 

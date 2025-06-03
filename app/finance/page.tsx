@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { getFinanceTransactions, getWallets } from "@/app/firebase/firestoreFinance";
+import { getFinanceTransactions, getIncomeTransactions, getExpenseTransactions, getWallets } from "@/app/firebase/firestoreFinance";
 import { WalletCollection } from "@/app/finance/interface";
 import { payment_status, finance_transaction_type } from "@/app/finance/enum";
 import { NavigationLink } from "@/components/providers/navigation-link";
@@ -16,6 +16,10 @@ export default function FinancePage() {
   const [selectedTransactionNum, setSelectedTransactionNum] = useState<number>(5);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  
+  // Month navigation state
+  const [selectedDate, setSelectedDate] = useState(() => new Date());
+  const [isCurrentMonth, setIsCurrentMonth] = useState(true);
 
   // Track employee activity on finance page
   useUserActivity({
@@ -24,31 +28,90 @@ export default function FinancePage() {
     trackOnKeyboard: true, // Track financial data entry
   });
 
+  // Helper function to fetch data for specific month
+  const fetchDataForMonth = async (targetDate: Date) => {
+    try {
+      setIsLoading(true);
+      
+      // Calculate start and end of the target month
+      const startOfMonth = new Date(targetDate.getFullYear(), targetDate.getMonth(), 1);
+      startOfMonth.setHours(0, 0, 0, 0);
+      const endOfMonth = new Date(targetDate.getFullYear(), targetDate.getMonth() + 1, 0);
+      endOfMonth.setHours(23, 59, 59, 999);
+      
+      // Fetch both income and expense transactions for selected month
+      const [monthIncome, monthExpense] = await Promise.all([
+        getIncomeTransactions(0, startOfMonth, endOfMonth),
+        getExpenseTransactions(0, startOfMonth, endOfMonth)
+      ]);
+      
+      // Combine both income and expense transactions
+      const monthTransactions = [...monthIncome, ...monthExpense];
+      setAllTransactionsForTotals(monthTransactions);
+      
+      // Check if this is current month
+      const currentDate = new Date();
+      const isCurrent = targetDate.getFullYear() === currentDate.getFullYear() && 
+                       targetDate.getMonth() === currentDate.getMonth();
+      setIsCurrentMonth(isCurrent);
+      
+      setError(null);
+    } catch (err) {
+      setError("เกิดข้อผิดพลาดในการดึงข้อมูล: " + (err instanceof Error ? err.message : String(err)));
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Month navigation functions
+  const goToPreviousMonth = () => {
+    const newDate = new Date(selectedDate);
+    newDate.setMonth(newDate.getMonth() - 1);
+    setSelectedDate(newDate);
+    fetchDataForMonth(newDate);
+  };
+
+  const goToNextMonth = () => {
+    const newDate = new Date(selectedDate);
+    newDate.setMonth(newDate.getMonth() + 1);
+    setSelectedDate(newDate);
+    fetchDataForMonth(newDate);
+  };
+
+  const goToCurrentMonth = () => {
+    const currentDate = new Date();
+    setSelectedDate(currentDate);
+    fetchDataForMonth(currentDate);
+  };
+
+  const handleMonthChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
+    const [year, month] = event.target.value.split('-').map(Number);
+    const newDate = new Date(year, month, 1);
+    setSelectedDate(newDate);
+    fetchDataForMonth(newDate);
+  };
+
   useEffect(() => {
-    async function fetchData() {
+    async function fetchInitialData() {
       try {
-        setIsLoading(true);
-        // Fetch wallets
+        // Fetch wallets (this doesn't change by month)
         const walletsData = await getWallets();
         setWallets(walletsData);
         
         setSelectedTransactionNum(5); // Reset to default 5 transactions
 
-        // Fetch ALL transactions for accurate totals calculation
-        const allTransactions = await getFinanceTransactions(0); // 0 = no limit, get all
-        setAllTransactionsForTotals(allTransactions);
-
-        // Fetch recent transactions for display in table
+        // Fetch recent transactions for display in table (always current/latest)
         const recentTransactionsData = await getFinanceTransactions(selectedTransactionNum);
-        setRecentTransactions(recentTransactionsData.slice(0, 5)); // Get only the 5 most recent transactions
-        setError(null);
+        setRecentTransactions(recentTransactionsData.slice(0, 5));
+        
+        // Fetch data for current month initially
+        await fetchDataForMonth(selectedDate);
       } catch (err) {
         setError("เกิดข้อผิดพลาดในการดึงข้อมูล: " + (err instanceof Error ? err.message : String(err)));
-      } finally {
         setIsLoading(false);
       }
     }
-    fetchData();
+    fetchInitialData();
   }, []);
 
   // Calculate totals from ALL transactions, not just recent ones
@@ -84,7 +147,74 @@ export default function FinancePage() {
     <>
     <ProtectedRoute module='finance' action="view">
     <div className="container mx-auto px-4 py-6">
-      <h1 className="text-2xl font-bold mb-6">การเงิน</h1>
+      <div className="mb-6">
+        <h1 className="text-2xl font-bold mb-2">การเงิน - ภาพรวม</h1>
+        
+        {/* Month Navigation */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 lg:gap-4 mt-4">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 sm:gap-4">
+            <div className="flex items-center gap-2">
+              <button
+                onClick={goToPreviousMonth}
+                className="p-2 rounded-lg border hover:bg-gray-50 dark:hover:bg-zinc-700 transition"
+                title="เดือนก่อนหน้า"
+              >
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                </svg>
+              </button>
+              
+              <select
+                value={`${selectedDate.getFullYear()}-${selectedDate.getMonth()}`}
+                onChange={handleMonthChange}
+                className="px-2 sm:px-3 py-2 border rounded-lg bg-white dark:bg-zinc-800 dark:border-zinc-600 text-sm sm:text-base min-w-0 flex-1 sm:flex-none"
+              >
+                {Array.from({ length: 24 }, (_, i) => {
+                  const date = new Date();
+                  date.setMonth(date.getMonth() - i);
+                  const value = `${date.getFullYear()}-${date.getMonth()}`;
+                  const label = date.toLocaleDateString('th-TH', { year: 'numeric', month: 'long' });
+                  return (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  );
+                })}
+              </select>
+              
+              <button
+                onClick={goToNextMonth}
+                disabled={isCurrentMonth}
+                className="p-2 rounded-lg border hover:bg-gray-50 dark:hover:bg-zinc-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                title="เดือนถัดไป"
+              >
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                </svg>
+              </button>
+            </div>
+            
+            {!isCurrentMonth && (
+              <button
+                onClick={goToCurrentMonth}
+                className="px-3 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition whitespace-nowrap"
+              >
+                กลับเดือนปัจจุบัน
+              </button>
+            )}
+          </div>
+          
+          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-4">
+            <div className="text-sm text-gray-600 dark:text-gray-400">
+              <span className="font-medium">
+                {selectedDate.toLocaleDateString('th-TH', { year: 'numeric', month: 'long' })}
+              </span>
+              {isCurrentMonth && <span className="ml-2 text-green-600 whitespace-nowrap">(เดือนปัจจุบัน)</span>}
+            </div>
+            
+          </div>
+        </div>
+      </div>
 
       {error && (
         <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
@@ -92,29 +222,67 @@ export default function FinancePage() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
-        <div className="bg-white dark:bg-zinc-800 rounded-xl shadow-sm overflow-hidden border border-gray-100 dark:border-zinc-700 p-6">
-          <h2 className="text-xl font-semibold mb-2">ยอดรวมกระเป๋าเงิน</h2>
-          <p className="text-3xl font-bold">฿{totalWalletBalance.toLocaleString()}</p>
-          <NavigationLink href="/finance/wallet" className="text-blue-600 hover:text-blue-800 text-sm mt-4 inline-block">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 lg:gap-6 mb-6">
+        <div className="bg-white dark:bg-zinc-800 rounded-xl shadow-sm overflow-hidden border border-gray-100 dark:border-zinc-700 p-4 lg:p-6">
+          <h2 className="text-lg lg:text-xl font-semibold mb-2 leading-tight">ยอดรวมกระเป๋าเงิน</h2>
+          <p className="text-2xl lg:text-3xl font-bold break-all">฿{totalWalletBalance.toLocaleString()}</p>
+          <NavigationLink href="/finance/wallet" className="text-blue-600 hover:text-blue-800 text-sm mt-3 lg:mt-4 inline-block">
             จัดการกระเป๋าเงิน →
           </NavigationLink>
         </div>
 
-        <div className="bg-white dark:bg-zinc-800 rounded-xl shadow-sm overflow-hidden border border-gray-100 dark:border-zinc-700 p-6">
-          <h2 className="text-xl font-semibold mb-2">รายรับทั้งหมด</h2>
-          <p className="text-3xl font-bold text-green-600">฿{totalIncome.toLocaleString()}</p>
-          <NavigationLink href="/finance/other-income" className="text-blue-600 hover:text-blue-800 text-sm mt-4 inline-block">
+        <div className="bg-white dark:bg-zinc-800 rounded-xl shadow-sm overflow-hidden border border-gray-100 dark:border-zinc-700 p-4 lg:p-6">
+          <h2 className="text-lg lg:text-xl font-semibold mb-2 leading-tight">
+            {isCurrentMonth ? (
+              <>
+                <span className="block sm:hidden">รายรับ</span>
+                <span className="hidden sm:block">รายรับเดือนนี้</span>
+              </>
+            ) : (
+              'รายรับ'
+            )}
+          </h2>
+          <p className="text-2xl lg:text-3xl font-bold text-green-600 break-all">฿{totalIncome.toLocaleString()}</p>
+          <NavigationLink href="/finance/other-income" className="text-blue-600 hover:text-blue-800 text-sm mt-3 lg:mt-4 inline-block">
             จัดการรายรับ →
           </NavigationLink>
         </div>
 
-        <div className="bg-white dark:bg-zinc-800 rounded-xl shadow-sm overflow-hidden border border-gray-100 dark:border-zinc-700 p-6">
-          <h2 className="text-xl font-semibold mb-2">รายจ่ายทั้งหมด</h2>
-          <p className="text-3xl font-bold text-red-600">฿{totalExpense.toLocaleString()}</p>
-          <NavigationLink href="/finance/other-outcome" className="text-blue-600 hover:text-blue-800 text-sm mt-4 inline-block">
+        <div className="bg-white dark:bg-zinc-800 rounded-xl shadow-sm overflow-hidden border border-gray-100 dark:border-zinc-700 p-4 lg:p-6">
+          <h2 className="text-lg lg:text-xl font-semibold mb-2 leading-tight">
+            {isCurrentMonth ? (
+              <>
+                <span className="block sm:hidden">รายจ่าย</span>
+                <span className="hidden sm:block">รายจ่ายเดือนนี้</span>
+              </>
+            ) : (
+              'รายจ่าย'
+            )}
+          </h2>
+          <p className="text-2xl lg:text-3xl font-bold text-red-600 break-all">฿{totalExpense.toLocaleString()}</p>
+          <NavigationLink href="/finance/other-outcome" className="text-blue-600 hover:text-blue-800 text-sm mt-3 lg:mt-4 inline-block">
             จัดการรายจ่าย →
           </NavigationLink>
+        </div>
+
+        <div className="bg-white dark:bg-zinc-800 rounded-xl shadow-sm overflow-hidden border border-gray-100 dark:border-zinc-700 p-4 lg:p-6">
+          <h2 className="text-lg lg:text-xl font-semibold mb-2 leading-tight">
+            {isCurrentMonth ? (
+              <>
+                <span className="block sm:hidden">กำไรสุทธิ</span>
+                <span className="hidden sm:block lg:hidden">กำไรสุทธิ</span>
+                <span className="hidden lg:block">กำไรสุทธิเดือนนี้</span>
+              </>
+            ) : (
+              'กำไรสุทธิ'
+            )}
+          </h2>
+          <p className={`text-2xl lg:text-3xl font-bold break-all ${(totalIncome - totalExpense) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+            ฿{(totalIncome - totalExpense).toLocaleString()}
+          </p>
+          <p className="text-sm text-gray-500 dark:text-gray-400 mt-2">
+            {(totalIncome - totalExpense) >= 0 ? 'กำไร' : 'ขาดทุน'}
+          </p>
         </div>
       </div>
 

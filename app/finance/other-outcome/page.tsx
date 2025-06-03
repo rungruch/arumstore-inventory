@@ -26,9 +26,17 @@ export default function OtherOutcomePage() {
   const [wallets, setWallets] = useState<WalletCollection[]>([]);
   const [selectedTransactionNum, setSelectedTransactionNum] = useState<number>(10);
   const [totalTransactions, setTotalTransactions] = useState<number>(0);
-  const [dateRange, setDateRange] = useState<{ start: Date | null; end: Date | null }>({
-    start: null,
-    end: null
+  
+  // Initialize with 30-day range by default
+  const [dateRange, setDateRange] = useState<{ start: Date | null; end: Date | null }>(() => {
+    const end = new Date();
+    end.setHours(23, 59, 59, 999); // Set end time to 23:59:59
+    
+    const start = new Date();
+    start.setDate(end.getDate() - 30);
+    start.setHours(0, 0, 0, 0); // Set start time to 00:00:00
+    
+    return { start, end };
   });
   
   const [isPayModalOpen, setIsPayModalOpen] = useState<boolean>(false);
@@ -229,9 +237,26 @@ export default function OtherOutcomePage() {
   const handleExportToExcel = async () => {
     try {
       setIsLoading(true);
+      
+      // Use the same 30-day range logic as the dateRange state initialization
+      const getDefaultDateRange = () => {
+        const end = new Date();
+        end.setHours(23, 59, 59, 999);
+        
+        const start = new Date();
+        start.setDate(end.getDate() - 30);
+        start.setHours(0, 0, 0, 0);
+        
+        return { start, end };
+      };
+      
+      const defaultRange = getDefaultDateRange();
+      const startDate = dateRange.start || defaultRange.start;
+      const endDate = dateRange.end || defaultRange.end;
+      
       const allExpenseTransactions = await getAllExpenseTransactionsForExport(
-        dateRange.start || undefined,
-        dateRange.end || undefined
+        startDate,
+        endDate
       );
 
       const excelData: FinanceExpenseExcelRow[] = allExpenseTransactions.map((transaction, idx) => ({
@@ -379,6 +404,8 @@ export default function OtherOutcomePage() {
         totalDisplayed={transactions.length}
         selectedLimit={selectedTransactionNum}
         onDateFilterReset={handleDateFilterReset}
+        initialStartDate={dateRange.start}
+        initialEndDate={dateRange.end}
       />
 
       {showAddForm && (
@@ -412,6 +439,7 @@ export default function OtherOutcomePage() {
       <div className="bg-white dark:bg-zinc-800 rounded-xl shadow-sm overflow-hidden border border-gray-100 dark:border-zinc-700 p-6 mb-6">
         <h2 className="text-xl font-semibold mb-4">ยอดรวมรายจ่ายที่ชำระแล้ว</h2>
         <p className="text-3xl font-bold text-red-600">฿{totalAmount.toLocaleString()}</p>
+        <p className="text-sm text-gray-500 dark:text-gray-400 mt-2">(จาก {transactions.length} รายการ)</p>
       </div>
 
       {isLoading ? (

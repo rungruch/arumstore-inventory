@@ -8,6 +8,8 @@ interface FinanceFilterProps {
   totalDisplayed: number;
   selectedLimit: number;
   onDateFilterReset?: () => void;
+  initialStartDate?: Date | null;
+  initialEndDate?: Date | null;
 }
 
 export default function FinanceFilter({
@@ -16,16 +18,37 @@ export default function FinanceFilter({
   transactionCount,
   totalDisplayed,
   selectedLimit,
-  onDateFilterReset
+  onDateFilterReset,
+  initialStartDate,
+  initialEndDate
 }: FinanceFilterProps) {
-  const [startDate, setStartDate] = useState<string>("");
-  const [endDate, setEndDate] = useState<string>("");
+  const formatDateForInput = (date: Date): string => {
+    return date.toISOString().split('T')[0];
+  };
+
+  const [startDate, setStartDate] = useState<string>(
+    initialStartDate ? formatDateForInput(initialStartDate) : ""
+  );
+  const [endDate, setEndDate] = useState<string>(
+    initialEndDate ? formatDateForInput(initialEndDate) : ""
+  );
 
   const handleStartDateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
     setStartDate(value);
-    const startDateObj = value ? new Date(value) : null;
-    const endDateObj = endDate ? new Date(endDate) : null;
+    
+    let startDateObj: Date | null = null;
+    if (value) {
+      startDateObj = new Date(value);
+      startDateObj.setHours(0, 0, 0, 0); // Set to 00:00:00
+    }
+    
+    let endDateObj: Date | null = null;
+    if (endDate) {
+      endDateObj = new Date(endDate);
+      endDateObj.setHours(23, 59, 59, 999); // Set to 23:59:59
+    }
+    
     onDateRangeChange(startDateObj, endDateObj);
     
     // Reset limit to show all filtered data when date changes
@@ -37,8 +60,19 @@ export default function FinanceFilter({
   const handleEndDateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
     setEndDate(value);
-    const startDateObj = startDate ? new Date(startDate) : null;
-    const endDateObj = value ? new Date(value) : null;
+    
+    let startDateObj: Date | null = null;
+    if (startDate) {
+      startDateObj = new Date(startDate);
+      startDateObj.setHours(0, 0, 0, 0); // Set to 00:00:00
+    }
+    
+    let endDateObj: Date | null = null;
+    if (value) {
+      endDateObj = new Date(value);
+      endDateObj.setHours(23, 59, 59, 999); // Set to 23:59:59
+    }
+    
     onDateRangeChange(startDateObj, endDateObj);
     
     // Reset limit to show all filtered data when date changes
@@ -47,20 +81,19 @@ export default function FinanceFilter({
     }
   };
 
-  const clearDateFilter = () => {
+    const clearDateFilter = () => {
     setStartDate("");
     setEndDate("");
     onDateRangeChange(null, null);
   };
 
-  const formatDateForInput = (date: Date): string => {
-    return date.toISOString().split('T')[0];
-  };
-
   const setQuickDateRange = (days: number) => {
     const end = new Date();
+    end.setHours(23, 59, 59, 999); // Set end time to 23:59:59
+    
     const start = new Date();
     start.setDate(end.getDate() - days);
+    start.setHours(0, 0, 0, 0); // Set start time to 00:00:00
     
     setStartDate(formatDateForInput(start));
     setEndDate(formatDateForInput(end));
@@ -101,30 +134,30 @@ export default function FinanceFilter({
             </div>
           </div>
 
-          {/* Quick Date Filters - Moved to top row on mobile */}
-          <div className="flex flex-wrap gap-1 sm:hidden">
+          {/* Quick Date Filters - Now visible on all screen sizes */}
+          <div className="flex flex-wrap gap-1">
             <button
               onClick={() => setQuickDateRange(7)}
-              className="px-3 py-1 text-xs bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 hover:bg-blue-200 dark:hover:bg-blue-800 rounded transition-colors"
+              className="px-3 py-1 text-xs bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 hover:bg-blue-200 dark:hover:bg-blue-800 rounded transition-colors whitespace-nowrap"
             >
               7 วัน
             </button>
             <button
               onClick={() => setQuickDateRange(30)}
-              className="px-3 py-1 text-xs bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 hover:bg-blue-200 dark:hover:bg-blue-800 rounded transition-colors"
+              className="px-3 py-1 text-xs bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 hover:bg-blue-200 dark:hover:bg-blue-800 rounded transition-colors whitespace-nowrap"
             >
               30 วัน
             </button>
             <button
               onClick={() => setQuickDateRange(90)}
-              className="px-3 py-1 text-xs bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 hover:bg-blue-200 dark:hover:bg-blue-800 rounded transition-colors"
+              className="px-3 py-1 text-xs bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 hover:bg-blue-200 dark:hover:bg-blue-800 rounded transition-colors whitespace-nowrap"
             >
               90 วัน
             </button>
             {(startDate || endDate) && (
               <button
                 onClick={clearDateFilter}
-                className="px-3 py-1 text-xs bg-red-100 dark:bg-red-900 text-red-600 dark:text-red-300 hover:bg-red-200 dark:hover:bg-red-800 rounded transition-colors"
+                className="px-3 py-1 text-xs bg-red-100 dark:bg-red-900 text-red-600 dark:text-red-300 hover:bg-red-200 dark:hover:bg-red-800 rounded transition-colors whitespace-nowrap"
               >
                 ล้าง
               </button>
@@ -162,36 +195,6 @@ export default function FinanceFilter({
                   placeholder="วันที่สิ้นสุด"
                 />
               </div>
-            </div>
-            
-            {/* Quick Date Filters - Hidden on mobile, shown on larger screens */}
-            <div className="hidden sm:flex gap-1 flex-wrap">
-              <button
-                onClick={() => setQuickDateRange(7)}
-                className="px-3 py-1 text-xs bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 hover:bg-blue-200 dark:hover:bg-blue-800 rounded transition-colors whitespace-nowrap"
-              >
-                7 วัน
-              </button>
-              <button
-                onClick={() => setQuickDateRange(30)}
-                className="px-3 py-1 text-xs bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 hover:bg-blue-200 dark:hover:bg-blue-800 rounded transition-colors whitespace-nowrap"
-              >
-                30 วัน
-              </button>
-              <button
-                onClick={() => setQuickDateRange(90)}
-                className="px-3 py-1 text-xs bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 hover:bg-blue-200 dark:hover:bg-blue-800 rounded transition-colors whitespace-nowrap"
-              >
-                90 วัน
-              </button>
-              {(startDate || endDate) && (
-                <button
-                  onClick={clearDateFilter}
-                  className="px-3 py-1 text-xs bg-red-100 dark:bg-red-900 text-red-600 dark:text-red-300 hover:bg-red-200 dark:hover:bg-red-800 rounded transition-colors whitespace-nowrap"
-                >
-                  ล้าง
-                </button>
-              )}
             </div>
           </div>
         </div>
