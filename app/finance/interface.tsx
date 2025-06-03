@@ -82,4 +82,33 @@ export interface TransferTransaction {
     created_date?: Timestamp
     updated_date?: Timestamp;
     total_amount?: number;
-}     
+}
+
+// Excel Export Interfaces for Finance Transactions
+export interface FinanceIncomeExcelRow {
+    'ลำดับ': string;
+    'รหัสรายการ': string;
+    'วันที่': string;
+    'ผู้ติดต่อ': string;
+    'รายการ': string;
+    'หมายเหตุ': string;
+    'ยอดรวมก่อนภาษี': number | { f: string };
+    'ภาษีมูลค่าเพิ่ม': number | { f: string };
+    'ยอดรวมสุทธิ': number | { f: string };
+    'สถานะการชำระ': string;
+    'ช่องทางชำระ': string;
+}
+
+export interface FinanceExpenseExcelRow {
+    'ลำดับ': string;
+    'รหัสรายการ': string;
+    'วันที่': string;
+    'ผู้ติดต่อ': string;
+    'รายการ': string;
+    'หมายเหตุ': string;
+    'ยอดรวมก่อนภาษี': number | { f: string };
+    'ภาษีมูลค่าเพิ่ม': number | { f: string };
+    'ยอดรวมสุทธิ': number | { f: string };
+    'สถานะการชำระ': string;
+    'ช่องทางชำระ': string;
+}

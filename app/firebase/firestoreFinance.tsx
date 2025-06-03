@@ -1,6 +1,6 @@
 "use client";
 import { db } from "./clientApp";
-import { collection, doc, setDoc, getDoc, getDocs, query, where, orderBy, limit, addDoc, updateDoc, deleteDoc, Timestamp } from "firebase/firestore";
+import { collection, doc, setDoc, getDoc, getDocs, query, where, orderBy, limit, addDoc, updateDoc, deleteDoc, Timestamp, getCountFromServer } from "firebase/firestore";
 import { WalletCollection, IncomeTransaction, ExpenseTransaction, TransferTransaction } from "../finance/interface";
 import { wallet_type, payment_status, finance_transaction_type } from "../finance/enum";
 import { v4 as uuidv4 } from "uuid";
@@ -133,7 +133,15 @@ export const generateRandomFinanceTransactionId = async (): Promise<string> => {
 export const getFinanceTransactions = async (limitCount?: number): Promise<(IncomeTransaction | ExpenseTransaction | TransferTransaction)[]> => {
   try {
     const transactionsRef = collection(db, "finance_transactions");
-    const q = query(transactionsRef, orderBy("created_date", "desc"), limit(limitCount || 10));
+    
+    let q;
+    if (limitCount === 0) {
+      // No limit - get all records
+      q = query(transactionsRef, orderBy("created_date", "desc"));
+    } else {
+      // Apply limit
+      q = query(transactionsRef, orderBy("created_date", "desc"), limit(limitCount || 10));
+    }
     const snapshot = await getDocs(q);
     
     const transactions: (IncomeTransaction | ExpenseTransaction | TransferTransaction)[] = [];
@@ -150,15 +158,46 @@ export const getFinanceTransactions = async (limitCount?: number): Promise<(Inco
   }
 };
 
-export const getIncomeTransactions = async (limitCount?: number): Promise<IncomeTransaction[]> => {
+export const getIncomeTransactions = async (
+  limitCount?: number, 
+  startDate?: Date, 
+  endDate?: Date
+): Promise<IncomeTransaction[]> => {
   try {
     const transactionsRef = collection(db, "finance_transactions");
-    const q = query(
-      transactionsRef, 
-      where("transaction_type", "==", finance_transaction_type.INCOME),
-      orderBy("created_date", "desc"),
-      limit(limitCount || 10)
-    );
+    
+    let conditions = [where("transaction_type", "==", finance_transaction_type.INCOME)];
+    
+    // Add date range filters if provided
+    if (startDate) {
+      const startOfDay = new Date(startDate);
+      startOfDay.setHours(0, 0, 0, 0);
+      conditions.push(where("created_date", ">=", Timestamp.fromDate(startOfDay)));
+    }
+    
+    if (endDate) {
+      const endOfDay = new Date(endDate);
+      endOfDay.setHours(23, 59, 59, 999);
+      conditions.push(where("created_date", "<=", Timestamp.fromDate(endOfDay)));
+    }
+    
+    let q;
+    if (limitCount === 0) {
+      // No limit - get all records
+      q = query(
+        transactionsRef, 
+        ...conditions,
+        orderBy("created_date", "desc")
+      );
+    } else {
+      // Apply limit
+      q = query(
+        transactionsRef, 
+        ...conditions,
+        orderBy("created_date", "desc"),
+        limit(limitCount || 10)
+      );
+    }
     const snapshot = await getDocs(q);
     
     const transactions: IncomeTransaction[] = [];
@@ -175,15 +214,46 @@ export const getIncomeTransactions = async (limitCount?: number): Promise<Income
   }
 };
 
-export const getExpenseTransactions = async (limitCount?: number): Promise<ExpenseTransaction[]> => {
+export const getExpenseTransactions = async (
+  limitCount?: number, 
+  startDate?: Date, 
+  endDate?: Date
+): Promise<ExpenseTransaction[]> => {
   try {
     const transactionsRef = collection(db, "finance_transactions");
-    const q = query(
-      transactionsRef, 
-      where("transaction_type", "==", finance_transaction_type.EXPENSE),
-      orderBy("created_date", "desc"),
-      limit(limitCount || 10)
-    );
+    
+    let conditions = [where("transaction_type", "==", finance_transaction_type.EXPENSE)];
+    
+    // Add date range filters if provided
+    if (startDate) {
+      const startOfDay = new Date(startDate);
+      startOfDay.setHours(0, 0, 0, 0);
+      conditions.push(where("created_date", ">=", Timestamp.fromDate(startOfDay)));
+    }
+    
+    if (endDate) {
+      const endOfDay = new Date(endDate);
+      endOfDay.setHours(23, 59, 59, 999);
+      conditions.push(where("created_date", "<=", Timestamp.fromDate(endOfDay)));
+    }
+    
+    let q;
+    if (limitCount === 0) {
+      // No limit - get all records
+      q = query(
+        transactionsRef, 
+        ...conditions,
+        orderBy("created_date", "desc")
+      );
+    } else {
+      // Apply limit
+      q = query(
+        transactionsRef, 
+        ...conditions,
+        orderBy("created_date", "desc"),
+        limit(limitCount || 10)
+      );
+    }
     const snapshot = await getDocs(q);
     
     const transactions: ExpenseTransaction[] = [];
@@ -399,6 +469,158 @@ export const updateTransactionStatus = async (
     }
   } catch (error) {
     console.error("Error updating transaction status:", error);
+    throw error;
+  }
+};
+
+// Count Functions for Transaction Statistics
+export const getIncomeTransactionsCount = async (
+  startDate?: Date, 
+  endDate?: Date
+): Promise<number> => {
+  try {
+    const transactionsRef = collection(db, "finance_transactions");
+    
+    let conditions = [where("transaction_type", "==", finance_transaction_type.INCOME)];
+    
+    // Add date range filters if provided
+    if (startDate) {
+      const startOfDay = new Date(startDate);
+      startOfDay.setHours(0, 0, 0, 0);
+      conditions.push(where("created_date", ">=", Timestamp.fromDate(startOfDay)));
+    }
+    
+    if (endDate) {
+      const endOfDay = new Date(endDate);
+      endOfDay.setHours(23, 59, 59, 999);
+      conditions.push(where("created_date", "<=", Timestamp.fromDate(endOfDay)));
+    }
+    
+    const q = query(transactionsRef, ...conditions);
+    const snapshot = await getCountFromServer(q);
+    
+    return snapshot.data().count;
+  } catch (error) {
+    console.error("Error getting income transactions count:", error);
+    return 0;
+  }
+};
+
+export const getExpenseTransactionsCount = async (
+  startDate?: Date, 
+  endDate?: Date
+): Promise<number> => {
+  try {
+    const transactionsRef = collection(db, "finance_transactions");
+    
+    let conditions = [where("transaction_type", "==", finance_transaction_type.EXPENSE)];
+    
+    // Add date range filters if provided
+    if (startDate) {
+      const startOfDay = new Date(startDate);
+      startOfDay.setHours(0, 0, 0, 0);
+      conditions.push(where("created_date", ">=", Timestamp.fromDate(startOfDay)));
+    }
+    
+    if (endDate) {
+      const endOfDay = new Date(endDate);
+      endOfDay.setHours(23, 59, 59, 999);
+      conditions.push(where("created_date", "<=", Timestamp.fromDate(endOfDay)));
+    }
+    
+    const q = query(transactionsRef, ...conditions);
+    const snapshot = await getCountFromServer(q);
+    
+    return snapshot.data().count;
+  } catch (error) {
+    console.error("Error getting expense transactions count:", error);
+    return 0;
+  }
+};
+
+// Export Functions for Finance Transactions (No Pagination Limits)
+export const getAllIncomeTransactionsForExport = async (
+  startDate?: Date, 
+  endDate?: Date
+): Promise<IncomeTransaction[]> => {
+  try {
+    const transactionsRef = collection(db, "finance_transactions");
+    
+    let conditions = [where("transaction_type", "==", finance_transaction_type.INCOME)];
+    
+    // Add date range filters if provided
+    if (startDate) {
+      const startOfDay = new Date(startDate);
+      startOfDay.setHours(0, 0, 0, 0);
+      conditions.push(where("created_date", ">=", Timestamp.fromDate(startOfDay)));
+    }
+    
+    if (endDate) {
+      const endOfDay = new Date(endDate);
+      endOfDay.setHours(23, 59, 59, 999);
+      conditions.push(where("created_date", "<=", Timestamp.fromDate(endOfDay)));
+    }
+    
+    const q = query(
+      transactionsRef, 
+      ...conditions,
+      orderBy("created_date", "desc")
+    );
+    const snapshot = await getDocs(q);
+    
+    const transactions: IncomeTransaction[] = [];
+    
+    snapshot.forEach((doc) => {
+      const data = doc.data() as IncomeTransaction;
+      transactions.push(data);
+    });
+    
+    return transactions;
+  } catch (error) {
+    console.error("Error getting all income transactions for export:", error);
+    throw error;
+  }
+};
+
+export const getAllExpenseTransactionsForExport = async (
+  startDate?: Date, 
+  endDate?: Date
+): Promise<ExpenseTransaction[]> => {
+  try {
+    const transactionsRef = collection(db, "finance_transactions");
+    
+    let conditions = [where("transaction_type", "==", finance_transaction_type.EXPENSE)];
+    
+    // Add date range filters if provided
+    if (startDate) {
+      const startOfDay = new Date(startDate);
+      startOfDay.setHours(0, 0, 0, 0);
+      conditions.push(where("created_date", ">=", Timestamp.fromDate(startOfDay)));
+    }
+    
+    if (endDate) {
+      const endOfDay = new Date(endDate);
+      endOfDay.setHours(23, 59, 59, 999);
+      conditions.push(where("created_date", "<=", Timestamp.fromDate(endOfDay)));
+    }
+    
+    const q = query(
+      transactionsRef, 
+      ...conditions,
+      orderBy("created_date", "desc")
+    );
+    const snapshot = await getDocs(q);
+    
+    const transactions: ExpenseTransaction[] = [];
+    
+    snapshot.forEach((doc) => {
+      const data = doc.data() as ExpenseTransaction;
+      transactions.push(data);
+    });
+    
+    return transactions;
+  } catch (error) {
+    console.error("Error getting all expense transactions for export:", error);
     throw error;
   }
 };

@@ -12,6 +12,7 @@ import { useUserActivity } from "@/hooks/useUserActivity";
 export default function FinancePage() {
   const [wallets, setWallets] = useState<WalletCollection[]>([]);
   const [recentTransactions, setRecentTransactions] = useState<any[]>([]);
+  const [allTransactionsForTotals, setAllTransactionsForTotals] = useState<any[]>([]);
   const [selectedTransactionNum, setSelectedTransactionNum] = useState<number>(5);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -33,9 +34,13 @@ export default function FinancePage() {
         
         setSelectedTransactionNum(5); // Reset to default 5 transactions
 
-        // Fetch transactions
-        const transactions = await getFinanceTransactions(selectedTransactionNum);
-        setRecentTransactions(transactions.slice(0, 5)); // Get only the 5 most recent transactions
+        // Fetch ALL transactions for accurate totals calculation
+        const allTransactions = await getFinanceTransactions(0); // 0 = no limit, get all
+        setAllTransactionsForTotals(allTransactions);
+
+        // Fetch recent transactions for display in table
+        const recentTransactionsData = await getFinanceTransactions(selectedTransactionNum);
+        setRecentTransactions(recentTransactionsData.slice(0, 5)); // Get only the 5 most recent transactions
         setError(null);
       } catch (err) {
         setError("เกิดข้อผิดพลาดในการดึงข้อมูล: " + (err instanceof Error ? err.message : String(err)));
@@ -46,15 +51,15 @@ export default function FinancePage() {
     fetchData();
   }, []);
 
-  // Calculate totals
+  // Calculate totals from ALL transactions, not just recent ones
   const totalWalletBalance = wallets.reduce((sum, wallet) => sum + (wallet.total || 0), 0);
-  const totalIncome = recentTransactions.reduce((sum, transaction) => {
+  const totalIncome = allTransactionsForTotals.reduce((sum, transaction) => {
     if (transaction.transaction_type === finance_transaction_type.INCOME && transaction.payment_status === payment_status.COMPLETED) {
       return sum + (transaction.total_amount || 0);
     }
     return sum;
   }, 0);
-  const totalExpense = recentTransactions.reduce((sum, transaction) => {
+  const totalExpense = allTransactionsForTotals.reduce((sum, transaction) => {
     if (transaction.transaction_type === finance_transaction_type.EXPENSE && transaction.payment_status === payment_status.COMPLETED) {
       return sum + (transaction.total_amount || 0);
     }
@@ -97,7 +102,7 @@ export default function FinancePage() {
         </div>
 
         <div className="bg-white dark:bg-zinc-800 rounded-xl shadow-sm overflow-hidden border border-gray-100 dark:border-zinc-700 p-6">
-          <h2 className="text-xl font-semibold mb-2">รายรับ</h2>
+          <h2 className="text-xl font-semibold mb-2">รายรับทั้งหมด</h2>
           <p className="text-3xl font-bold text-green-600">฿{totalIncome.toLocaleString()}</p>
           <NavigationLink href="/finance/other-income" className="text-blue-600 hover:text-blue-800 text-sm mt-4 inline-block">
             จัดการรายรับ →
@@ -105,7 +110,7 @@ export default function FinancePage() {
         </div>
 
         <div className="bg-white dark:bg-zinc-800 rounded-xl shadow-sm overflow-hidden border border-gray-100 dark:border-zinc-700 p-6">
-          <h2 className="text-xl font-semibold mb-2">รายจ่าย</h2>
+          <h2 className="text-xl font-semibold mb-2">รายจ่ายทั้งหมด</h2>
           <p className="text-3xl font-bold text-red-600">฿{totalExpense.toLocaleString()}</p>
           <NavigationLink href="/finance/other-outcome" className="text-blue-600 hover:text-blue-800 text-sm mt-4 inline-block">
             จัดการรายจ่าย →
@@ -153,6 +158,7 @@ export default function FinancePage() {
                     });
                   }}
                 >
+                  <option value="0">ทั้งหมด</option>
                   <option value="5">5 รายการ</option>
                   <option value="10">10 รายการ</option>
                   <option value="50">50 รายการ</option>

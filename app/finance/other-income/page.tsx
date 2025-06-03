@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
-import { getIncomeTransactions, updateTransactionStatus } from "@/app/firebase/firestoreFinance";
-import { IncomeTransaction } from "@/app/finance/interface";
+import { getIncomeTransactions, updateTransactionStatus, getIncomeTransactionsCount, getAllIncomeTransactionsForExport } from "@/app/firebase/firestoreFinance";
+import { IncomeTransaction, FinanceIncomeExcelRow } from "@/app/finance/interface";
 import { finance_transaction_type, payment_status, payment_status_display } from "@/app/finance/enum";
 import AddFinanceTransaction from "@/components/AddFinanceTransaction";
 import { Timestamp } from "firebase/firestore";
@@ -12,15 +12,24 @@ import { WalletCollection } from "@/app/finance/interface";
 import { getFile, uploadFile } from "@/app/firebase/storage";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import { useAuth } from "@/app/contexts/AuthContext";
+import ImportFinanceFromExcel from "@/components/ImportFinanceFromExcel";
+import FinanceFilter from "@/components/FinanceFilter";
+import * as XLSX from 'xlsx-js-style';
 
 export default function OtherIncomePage() {
   const [transactions, setTransactions] = useState<IncomeTransaction[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [showAddForm, setShowAddForm] = useState<boolean>(false);
+  const [showImportForm, setShowImportForm] = useState<boolean>(false);
   const [formTrigger, setFormTrigger] = useState<boolean>(false);
   const [wallets, setWallets] = useState<WalletCollection[]>([]);
   const [selectedTransactionNum, setSelectedTransactionNum] = useState<number>(10);
+  const [totalTransactions, setTotalTransactions] = useState<number>(0);
+  const [dateRange, setDateRange] = useState<{ start: Date | null; end: Date | null }>({
+    start: null,
+    end: null
+  });
   
   const [isPayModalOpen, setIsPayModalOpen] = useState<boolean>(false);
   const [selectedTransactionId, setSelectedTransactionId] = useState<string>("");
@@ -34,25 +43,33 @@ export default function OtherIncomePage() {
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [imageUploading, setImageUploading] = useState<boolean>(false);
+  const [totalAmount, setTotalAmount] = useState<number>(0);
   const { hasPermission } = useAuth();
 
-  
-  // Calculate total
-  const totalAmount = transactions.reduce((sum, transaction) => {
-    return transaction.payment_status === payment_status.COMPLETED
-      ? sum + (transaction.total_amount || 0)
-      : sum;
-  }, 0);
+  // Calculate total when transactions change
+  useEffect(() => {
+    const newTotal = transactions.reduce((sum, transaction) => {
+      return transaction.payment_status === payment_status.COMPLETED
+        ? sum + (transaction.total_amount || 0)
+        : sum;
+    }, 0);
+    setTotalAmount(newTotal);
+  }, [transactions]);
 
   useEffect(() => {
     fetchTransactions();
     fetchWallets();
-  }, [formTrigger, selectedTransactionNum]);
+    fetchTotalCount();
+  }, [formTrigger, selectedTransactionNum, dateRange]);
 
   const fetchTransactions = async () => {
     try {
       setIsLoading(true);
-      const data = await getIncomeTransactions(selectedTransactionNum);
+      const data = await getIncomeTransactions(
+        selectedTransactionNum, 
+        dateRange.start || undefined, 
+        dateRange.end || undefined
+      );
       setTransactions(data);
       setError(null);
     } catch (err) {
@@ -60,6 +77,30 @@ export default function OtherIncomePage() {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const fetchTotalCount = async () => {
+    try {
+      const count = await getIncomeTransactionsCount(
+        dateRange.start || undefined, 
+        dateRange.end || undefined
+      );
+      setTotalTransactions(count);
+    } catch (err) {
+      console.error("Error fetching total count:", err);
+    }
+  };
+
+  const handleDateRangeChange = (startDate: Date | null, endDate: Date | null) => {
+    setDateRange({ start: startDate, end: endDate });
+  };
+
+  const handleLimitChange = (limit: number) => {
+    setSelectedTransactionNum(limit);
+  };
+
+  const handleDateFilterReset = () => {
+    setSelectedTransactionNum(0); // Set to no limit to show all filtered data when date filter changes
   };
 
   const fetchWallets = async () => {
@@ -183,6 +224,114 @@ export default function OtherIncomePage() {
     }));
   };
 
+  const handleExportToExcel = async () => {
+    try {
+      setIsLoading(true);
+      const allIncomeTransactions = await getAllIncomeTransactionsForExport(
+        dateRange.start || undefined,
+        dateRange.end || undefined
+      );
+
+      const excelData: FinanceIncomeExcelRow[] = allIncomeTransactions.map((transaction, idx) => ({
+        'ลำดับ': (idx + 1).toString(),
+        'รหัสรายการ': transaction.transaction_id || '-',
+        'วันที่': transaction.created_date
+          ? new Date(transaction.created_date.toDate()).toLocaleDateString('th-TH', {
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit'
+          })
+          : '-',
+        'ผู้ติดต่อ': transaction.client_name || '-',
+        'รายการ': transaction.items && transaction.items.length > 0 
+          ? transaction.items.map(item => item.name).join(', ') 
+          : '-',
+        'หมายเหตุ': transaction.notes || '-',
+        'ยอดรวมก่อนภาษี': Number((transaction.total_amount_no_vat || 0).toFixed(2)),
+        'ภาษีมูลค่าเพิ่ม': Number((transaction.total_vat || 0).toFixed(2)),
+        'ยอดรวมสุทธิ': Number((transaction.total_amount || 0).toFixed(2)),
+        'สถานะการชำระ': transaction.payment_status 
+          ? payment_status_display[transaction.payment_status] 
+          : 'ไม่ระบุ',
+        'ช่องทางชำระ': transaction.payment_deatils?.payment_method || '-'
+      }));
+
+      // Create worksheet from data
+      const ws = XLSX.utils.json_to_sheet(excelData);
+
+      // Add a summary row with Excel SUM formula
+      const totalRows = excelData.length + 1; // +1 for header row
+
+      excelData.push({
+        'ลำดับ': '',
+        'รหัสรายการ': '',
+        'วันที่': '',
+        'ผู้ติดต่อ': '',
+        'รายการ': 'รวมทั้งหมด',
+        'หมายเหตุ': '',
+        'ยอดรวมก่อนภาษี': { f: `SUM(G3:G${totalRows + 1})` },
+        'ภาษีมูลค่าเพิ่ม': { f: `SUM(H3:H${totalRows + 1})` },
+        'ยอดรวมสุทธิ': { f: `SUM(I3:I${totalRows + 1})` },
+        'สถานะการชำระ': '',
+        'ช่องทางชำระ': ''
+      });
+
+      // Move the table data below
+      XLSX.utils.sheet_add_json(ws, excelData, { origin: "A2", skipHeader: false });
+
+      // Add header and merge
+      const dateRangeText = dateRange.start && dateRange.end 
+        ? `ระหว่าง ${dateRange.start.toLocaleDateString('th-TH')} ถึง ${dateRange.end.toLocaleDateString('th-TH')}`
+        : 'ทั้งหมด';
+      
+      ws['A1'] = {
+        t: 's',
+        v: `รายงานรายรับอื่นๆ ${dateRangeText}`,
+        s: {
+          font: { bold: true, sz: 11 },
+          alignment: { horizontal: 'center', vertical: 'center' },
+          fill: { patternType: "solid", fgColor: { rgb: "D9D9D9" } }
+        }
+      };
+      ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: Object.keys(excelData[0] || {}).length - 1 } }];
+
+      const colWidths = [
+        { wch: 5 },   // ลำดับ
+        { wch: 15 },  // รหัสรายการ
+        { wch: 12 },  // วันที่
+        { wch: 25 },  // ผู้ติดต่อ
+        { wch: 30 },  // รายการ
+        { wch: 20 },  // หมายเหตุ
+        { wch: 15 },  // ยอดรวมก่อนภาษี
+        { wch: 15 },  // ภาษีมูลค่าเพิ่ม
+        { wch: 15 },  // ยอดรวมสุทธิ
+        { wch: 15 },  // สถานะการชำระ
+        { wch: 15 }   // ช่องทางชำระ
+      ];
+      ws['!cols'] = colWidths;
+
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "รายรับอื่นๆ");
+
+      // Generate filename with current date
+      const fileName = dateRange.start && dateRange.end 
+        ? `รายงานรายรับอื่นๆ_${dateRange.start.toLocaleDateString('th-TH')}_${dateRange.end.toLocaleDateString('th-TH')}.xlsx`
+        : `รายงานรายรับอื่นๆ_${new Date().toLocaleDateString('th-TH')}.xlsx`;
+
+      // Save file
+      XLSX.writeFile(wb, fileName);
+    } catch (error) {
+      console.error("Error exporting to Excel:", error);
+      setModalState({
+        isOpen: true,
+        title: ModalTitle.ERROR,
+        message: "เกิดข้อผิดพลาดในการส่งออกข้อมูล: " + (error instanceof Error ? error.message : String(error)),
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   return (
     <>
     <ProtectedRoute module='finance' action="view">
@@ -194,32 +343,41 @@ export default function OtherIncomePage() {
         message={modalState.message}
       />
       
-      <div className="flex justify-between items-center mb-6">
+      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 gap-4">
         <h1 className="text-2xl font-bold">รายรับอื่นๆ</h1>
-        <button
-          onClick={() => setShowAddForm(!showAddForm)}
-          disabled={!hasPermission("finance", "create")}
-          className="mt-2 sm:mt-0 text-white py-2 px-4 rounded-md bg-gradient-to-r from-gray-800 to-gray-900 hover:from-gray-700 hover:to-gray-800 transition w-[200px] sm:w-auto"
-        >
-          {showAddForm ? "ปิดฟอร์ม" : "สร้างรายรับ"}
-        </button>
+        <div className="flex flex-col sm:flex-row gap-2 w-full lg:w-auto">
+          <button
+            onClick={() => setShowAddForm(!showAddForm)}
+            disabled={!hasPermission("finance", "create")}
+            className="text-white py-2 px-4 rounded-md bg-gradient-to-r from-gray-800 to-gray-900 hover:from-gray-700 hover:to-gray-800 transition text-sm sm:text-base whitespace-nowrap flex-1 sm:flex-none min-w-0"
+          >
+            {showAddForm ? "ปิดฟอร์ม" : "สร้างรายรับ"}
+          </button>
+          <button
+            onClick={() => setShowImportForm(!showImportForm)}
+            disabled={!hasPermission("finance", "create")}
+            className="text-white py-2 px-4 rounded-md bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 transition text-sm sm:text-base whitespace-nowrap flex-1 sm:flex-none min-w-0"
+          >
+            {showImportForm ? "ปิดการนำเข้า" : "นำเข้า Excel"}
+          </button>
+          <button
+            onClick={handleExportToExcel}
+            disabled={isLoading || !hasPermission("finance", "view")}
+            className="text-white py-2 px-4 rounded-md bg-gradient-to-r from-green-600 to-green-700 hover:from-green-500 hover:to-green-600 transition text-sm sm:text-base whitespace-nowrap flex-1 sm:flex-none min-w-0 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {isLoading ? "กำลังส่งออก..." : "ส่งออก Excel"}
+          </button>
+        </div>
       </div>
-      <div className="flex items-center space-x-2 text-sm mb-4">
-        <span className="text-gray-500 dark:text-gray-400">แสดง:</span>
-        <select
-          className="border rounded-md px-2 py-1 bg-white dark:bg-zinc-700 dark:border-zinc-600"
-          value={selectedTransactionNum}
-          onChange={(e) => {
-            const limit = parseInt(e.target.value);
-            setSelectedTransactionNum(limit);
-          }}
-        >
-          <option value="5">5 รายการ</option>
-          <option value="10">10 รายการ</option>
-          <option value="50">50 รายการ</option>
-          <option value="100">100 รายการ</option>
-        </select>
-      </div>
+      
+      <FinanceFilter
+        onDateRangeChange={handleDateRangeChange}
+        onLimitChange={handleLimitChange}
+        transactionCount={totalTransactions}
+        totalDisplayed={transactions.length}
+        selectedLimit={selectedTransactionNum}
+        onDateFilterReset={handleDateFilterReset}
+      />
 
       {showAddForm && (
         <div className="mb-8 bg-white dark:bg-zinc-800 rounded-xl shadow-sm overflow-hidden border border-gray-100 dark:border-zinc-700 p-6">
@@ -227,6 +385,18 @@ export default function OtherIncomePage() {
             transactionType={finance_transaction_type.INCOME} 
             trigger={formTrigger} 
             setTrigger={setFormTrigger} 
+          />
+        </div>
+      )}
+
+      {showImportForm && (
+        <div className="mb-8">
+          <ImportFinanceFromExcel 
+            transactionType={finance_transaction_type.INCOME}
+            onImportSuccess={() => {
+              setFormTrigger(!formTrigger);
+              setShowImportForm(false);
+            }}
           />
         </div>
       )}
@@ -254,50 +424,48 @@ export default function OtherIncomePage() {
       ) : (
         <div className="bg-white dark:bg-zinc-800 rounded-xl shadow-sm overflow-hidden border border-gray-100 dark:border-zinc-700">
           <div className="overflow-x-auto">
-          <div className="max-h-[60vh] overflow-y-auto">
-            <table className="min-w-full divide-y divide-gray-200 dark:divide-zinc-700">
+            <div className="max-h-[60vh] overflow-y-auto">
+              <table className="min-w-full divide-y divide-gray-200 dark:divide-zinc-700">
               <thead className="bg-gray-50 dark:bg-zinc-800">
                 <tr className="text-left h-[9vh]">
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider dark:text-gray-300">
-                    วันที่
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider dark:text-gray-300">
-                    รายการ
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider dark:text-gray-300">
-                    ชื่อผู้ติดต่อ
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider dark:text-gray-300">
-                    หมายเหตุ
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider dark:text-gray-300">
-                    จำนวนเงิน
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider dark:text-gray-300">
-                    สถานะ
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider dark:text-gray-300">
-                    การชำระเงิน
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider dark:text-gray-300">
-                  </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider dark:text-gray-300">
+                  วันที่
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider dark:text-gray-300">
+                  รายการ
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider dark:text-gray-300">
+                  ชื่อผู้ติดต่อ
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider dark:text-gray-300">
+                  หมายเหตุ
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider dark:text-gray-300">
+                  จำนวนเงิน
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider dark:text-gray-300">
+                  สถานะ
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider dark:text-gray-300">
+                  การชำระเงิน
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider dark:text-gray-300">
+                </th>
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200 dark:bg-zinc-800 dark:divide-zinc-700">
                 {transactions.map((transaction) => (
-                  <tr key={transaction.transaction_id} className="border-b transition-all duration-300 ease-in-out hover:bg-gray-100 dark:hover:bg-gray-800">
-                    <td className="px-6 py-4 whitespace-nowrap text-sm">
-                      {formatDate(transaction.created_date)}
-                    </td>
-                    <td 
-                      className="px-6 py-4 whitespace-nowrap text-sm"
-                    >
-                      <div className="cursor-pointer hover:underline" onClick={() => setHoveredRow(transaction.transaction_id ?? "")}>
-                        {transaction.transaction_id}
-                      </div>
-                      {hoveredRow === transaction.transaction_id && (
-                        <div className="fixed inset-0 bg-[#00000066] dark:bg-[#00000099] flex items-center justify-center z-50">
-                          <div className="bg-white dark:bg-zinc-800 rounded-lg shadow-lg p-4 w-full max-w-2xl border border-gray-100 dark:border-zinc-700 relative">
+                <tr key={transaction.transaction_id} className="border-b transition-all duration-300 ease-in-out hover:bg-gray-100 dark:hover:bg-gray-800">
+                  <td className="px-6 py-4 whitespace-nowrap text-sm">
+                  {formatDate(transaction.created_date)}
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm">
+                    <div className="cursor-pointer hover:underline" onClick={() => setHoveredRow(transaction.transaction_id || null)}>
+                      {transaction.transaction_id} 
+                    </div>
+                    {hoveredRow === transaction.transaction_id && (
+                      <div className="fixed inset-0 bg-[#00000066] dark:bg-[#00000099] flex items-center justify-center z-50">
+                        <div className="bg-white dark:bg-zinc-800 rounded-lg shadow-lg p-4 w-full max-w-2xl border border-gray-100 dark:border-zinc-700 relative">
                             <button
                               className="absolute top-2 right-3 text-gray-500 hover:text-gray-800 dark:hover:text-white text-3xl font-bold p-2 rounded-full transition-colors duration-150"
                               onClick={() => setHoveredRow(null)}
@@ -305,57 +473,75 @@ export default function OtherIncomePage() {
                             >
                               ×
                             </button>
-                            {/* Header with ID and Status */}
-                            <div className="flex items-center justify-between border-b pb-2 mb-3 mt-10">
-                              <h3 className="text-lg font-bold">{transaction.transaction_id}</h3>
-                              <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${
-                                transaction.payment_status === payment_status.COMPLETED
-                                  ? "bg-green-100 text-green-800"
-                                  : transaction.payment_status === payment_status.PENDING
-                                  ? "bg-yellow-100 text-yellow-800"
-                                  : "bg-red-100 text-red-800"
-                              }`}>
-                                {payment_status_display[transaction.payment_status || payment_status.PENDING]}
+                          {/* Header with ID and Status */}
+                          <div className="flex items-center justify-between border-b pb-2 mt-10 mb-3">
+                            <h3 className="text-lg font-bold">{transaction.transaction_id}</h3>
+                            <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${
+                              transaction.payment_status === payment_status.COMPLETED
+                                ? "bg-green-100 text-green-800"
+                                : transaction.payment_status === payment_status.PENDING
+                                ? "bg-yellow-100 text-yellow-800"
+                                : "bg-red-100 text-red-800"
+                            }`}>
+                              {payment_status_display[transaction.payment_status || payment_status.PENDING]}
+                            </span>
+                          </div>
+                          {/* Summary Section */}
+                          <div className="bg-gray-50 dark:bg-zinc-700 p-3 rounded-md mb-3">
+                            <div className="flex justify-between items-center">
+                              <span className="text-sm">
+                                <span className="font-medium">ประเภท:</span> {"รายรับ"}
+                              </span>
+                              <span className="text-sm">
+                                <span className="font-medium">วันที่:</span> {formatDate(transaction.created_date)}
                               </span>
                             </div>
-                            {/* Summary Section */}
-                            <div className="bg-gray-50 dark:bg-zinc-700 p-3 rounded-md mb-3">
-                              <div className="flex justify-between items-center">
-                                <span className="text-sm">
-                                  <span className="font-medium">ประเภท:</span> {"รายรับ"}
-                                </span>
-                                <span className="text-sm">
-                                  <span className="font-medium">วันที่:</span> {formatDate(transaction.created_date)}
-                                </span>
-                              </div>
-                              <div className="mt-2 flex justify-between items-center">
-                                <span className="text-sm">
-                                  <span className="font-medium">ผู้ติดต่อ:</span> {transaction.client_name || "-"}
-                                </span>
-                                <span className="text-sm font-bold text-green-600">
-                                  ฿{transaction.total_amount?.toLocaleString() || 0}
-                                </span>
-                              </div>
+                            <div className="mt-2 flex justify-between items-center">
+                              <span className="text-sm">
+                                <span className="font-medium">ผู้ติดต่อ:</span> {transaction.client_name || "-"}
+                              </span>
+                              <span className="text-sm font-bold text-green-600">
+                                ฿{transaction.total_amount?.toLocaleString() || 0}
+                              </span>
                             </div>
-                            {/* Tabs for different sections */}
-                            <div className="flex mb-3 border-b overflow-x-auto">
-                              <button 
-                                onClick={(e) => {
-                                  e.preventDefault();
-                                  e.stopPropagation();
-                                  const details = document.getElementById(`details-${transaction.transaction_id}`);
-                                  const financial = document.getElementById(`financial-${transaction.transaction_id}`);
-                                  const items = document.getElementById(`items-${transaction.transaction_id}`);
-                                  if (details && financial && items) {
-                                    details.classList.remove('hidden');
-                                    financial.classList.add('hidden');
-                                    items.classList.add('hidden');
-                                  }
-                                }}
-                                className="px-3 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white bg-gray-100 dark:bg-zinc-700 rounded-t-md"
-                              >
-                                ข้อมูลทั่วไป
-                              </button>
+                          </div>
+                          {/* Tabs for different sections */}
+                          <div className="flex mb-3 border-b overflow-x-auto">
+                            <button 
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                const details = document.getElementById(`details-${transaction.transaction_id}`);
+                                const financial = document.getElementById(`financial-${transaction.transaction_id}`);
+                                const items = document.getElementById(`items-${transaction.transaction_id}`);
+                                if (details && financial && items) {
+                                  details.classList.remove('hidden');
+                                  financial.classList.add('hidden');
+                                  items.classList.add('hidden');
+                                }
+                              }}
+                              className="px-3 py-2 text-sm font-medium  text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white bg-gray-100 dark:bg-zinc-700 rounded-t-md"
+                            >
+                              ข้อมูลทั่วไป
+                            </button>
+                            <button 
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                const details = document.getElementById(`details-${transaction.transaction_id}`);
+                                const financial = document.getElementById(`financial-${transaction.transaction_id}`);
+                                const items = document.getElementById(`items-${transaction.transaction_id}`);
+                                if (details && financial && items) {
+                                  details.classList.add('hidden');
+                                  financial.classList.remove('hidden');
+                                  items.classList.add('hidden');
+                                }
+                              }}
+                              className="px-3 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white bg-gray-100 dark:bg-zinc-700 rounded-t-md"
+                            >
+                              การเงิน
+                            </button>
+                            {transaction.items && transaction.items.length > 0 && (
                               <button 
                                 onClick={(e) => {
                                   e.preventDefault();
@@ -365,141 +551,123 @@ export default function OtherIncomePage() {
                                   const items = document.getElementById(`items-${transaction.transaction_id}`);
                                   if (details && financial && items) {
                                     details.classList.add('hidden');
-                                    financial.classList.remove('hidden');
-                                    items.classList.add('hidden');
+                                    financial.classList.add('hidden');
+                                    items.classList.remove('hidden');
                                   }
                                 }}
-                                className="px-3 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white bg-gray-100 dark:bg-zinc-700 rounded-t-md"
+                                className="px-3 py-2 text-sm font-medium  text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white bg-gray-100 dark:bg-zinc-700 rounded-t-md"
                               >
-                                การเงิน
+                                รายการสินค้า <span className="ml-1 px-1.5 py-0.5 bg-gray-200 rounded-full text-xs dark:bg-gray-600">{transaction.items.length}</span>
                               </button>
-                              {transaction.items && transaction.items.length > 0 && (
-                                <button 
-                                  onClick={(e) => {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                    const details = document.getElementById(`details-${transaction.transaction_id}`);
-                                    const financial = document.getElementById(`financial-${transaction.transaction_id}`);
-                                    const items = document.getElementById(`items-${transaction.transaction_id}`);
-                                    if (details && financial && items) {
-                                      details.classList.add('hidden');
-                                      financial.classList.add('hidden');
-                                      items.classList.remove('hidden');
-                                    }
-                                  }}
-                                  className="px-3 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white bg-gray-100 dark:bg-zinc-700 rounded-t-md"
-                                >
-                                  รายการสินค้า <span className="ml-1 px-1.5 py-0.5 bg-gray-200 rounded-full text-xs dark:bg-gray-600">{transaction.items.length}</span>
-                                </button>
-                              )}
+                            )}
+                          </div>
+                          {/* General Details Panel */}
+                          <div id={`details-${transaction.transaction_id}`} className="text-sm">
+                            <div className="grid grid-cols-2 gap-y-2">
+                              <div className="font-medium">วันที่อัปเดต:</div>
+                              <div>{formatDate(transaction.updated_date)}</div>
+                              <div className="font-medium">เบอร์โทร:</div>
+                              <div>{transaction.client_tel || "-"}</div>
+                              <div className="font-medium">อีเมล:</div>
+                              <div>{transaction.client_email || "-"}</div>
+                              <div className="font-medium">ที่อยู่:</div>
+                              <div>{transaction.client_address || "-"}</div>
+                              <div className="font-medium">เลขที่ผู้เสียภาษี:</div>
+                              <div>{transaction.tax_id || "-"}</div>
+                              <div className="font-medium">ชื่อสาขา:</div>
+                              <div>{transaction.branch_name || "-"}</div>
+                              <div className="font-medium">รหัสสาขา:</div>
+                              <div>{transaction.branch_id || "-"}</div>
+                              <div className="col-span-2 mt-1">
+                                <div className="font-medium mb-1">หมายเหตุ:</div>
+                                <div className="bg-gray-50 dark:bg-zinc-700 p-2 rounded break-words">
+                                  {transaction.notes || "-"}
+                                </div>
+                              </div>
                             </div>
-                            {/* General Details Panel */}
-                            <div id={`details-${transaction.transaction_id}`} className="text-sm">
+                          </div>
+                          {/* Financial Panel */}
+                          <div id={`financial-${transaction.transaction_id}`} className="hidden text-sm">
+                            <div className="bg-gray-50 dark:bg-zinc-700 p-3 rounded-md mb-3">
                               <div className="grid grid-cols-2 gap-y-2">
-                                <div className="font-medium">วันที่อัปเดต:</div>
-                                <div>{formatDate(transaction.updated_date)}</div>
-                                <div className="font-medium">เบอร์โทร:</div>
-                                <div>{transaction.client_tel || "-"}</div>
-                                <div className="font-medium">อีเมล:</div>
-                                <div>{transaction.client_email || "-"}</div>
-                                <div className="font-medium">ที่อยู่:</div>
-                                <div>{transaction.client_address || "-"}</div>
-                                <div className="font-medium">เลขที่ผู้เสียภาษี:</div>
-                                <div>{transaction.tax_id || "-"}</div>
-                                <div className="font-medium">ชื่อสาขา:</div>
-                                <div>{transaction.branch_name || "-"}</div>
-                                <div className="font-medium">รหัสสาขา:</div>
-                                <div>{transaction.branch_id || "-"}</div>
-                                <div className="col-span-2 mt-1">
-                                  <div className="font-medium mb-1">หมายเหตุ:</div>
-                                  <div className="bg-gray-50 dark:bg-zinc-700 p-2 rounded break-words">
-                                    {transaction.notes || "-"}
-                                  </div>
+                                <div className="font-medium">ยอดรวมก่อนภาษี:</div>
+                                <div className="text-right">฿{transaction.total_amount_no_vat?.toLocaleString() || 0}</div>
+                                <div className="font-medium">ภาษีมูลค่าเพิ่ม:</div>
+                                <div className="text-right">฿{transaction.total_vat?.toLocaleString() || 0}</div>
+                                <div className="font-medium border-t pt-1 mt-1 dark:border-zinc-600">ยอดเงินรวม:</div>
+                                <div className="text-right font-bold text-green-600 border-t pt-1 mt-1 dark:border-zinc-600">
+                                  ฿{transaction.total_amount?.toLocaleString() || 0}
                                 </div>
                               </div>
                             </div>
-                            {/* Financial Panel */}
-                            <div id={`financial-${transaction.transaction_id}`} className="hidden text-sm">
-                              <div className="bg-gray-50 dark:bg-zinc-700 p-3 rounded-md mb-3">
+                            {transaction.payment_deatils && (
+                              <div className="mb-3">
+                                <h4 className="text-sm font-semibold mb-2">รายละเอียดการชำระเงิน</h4>
                                 <div className="grid grid-cols-2 gap-y-2">
-                                  <div className="font-medium">ยอดรวมก่อนภาษี:</div>
-                                  <div className="text-right">฿{transaction.total_amount_no_vat?.toLocaleString() || 0}</div>
-                                  <div className="font-medium">ภาษีมูลค่าเพิ่ม:</div>
-                                  <div className="text-right">฿{transaction.total_vat?.toLocaleString() || 0}</div>
-                                  <div className="font-medium border-t pt-1 mt-1 dark:border-zinc-600">ยอดเงินรวม:</div>
-                                  <div className="text-right font-bold text-green-600 border-t pt-1 mt-1 dark:border-zinc-600">
-                                    ฿{transaction.total_amount?.toLocaleString() || 0}
-                                  </div>
+                                  <div className="font-medium">วันที่ชำระเงิน:</div>
+                                  <div>{transaction.payment_deatils.payment_date ? formatDate(transaction.payment_deatils.payment_date) : "-"}</div>
+                                  <div className="font-medium">ช่องทางชำระเงิน:</div>
+                                  <div>{transaction.payment_deatils.wallet_name || transaction.payment_deatils.payment_method || "-"}</div>
                                 </div>
-                              </div>
-                              {transaction.payment_deatils && (
-                                <div className="mb-3">
-                                  <h4 className="text-sm font-semibold mb-2">รายละเอียดการชำระเงิน</h4>
-                                  <div className="grid grid-cols-2 gap-y-2">
-                                    <div className="font-medium">วันที่ชำระเงิน:</div>
-                                    <div>{transaction.payment_deatils.payment_date ? formatDate(transaction.payment_deatils.payment_date) : "-"}</div>
-                                    <div className="font-medium">ช่องทางชำระเงิน:</div>
-                                    <div>{transaction.payment_deatils.wallet_name || transaction.payment_deatils.payment_method || "-"}</div>
-                                  </div>
-                                </div>
-                              )}
-                            </div>
-                            {/* Items Panel */}
-                            {transaction.items && transaction.items.length > 0 && (
-                              <div id={`items-${transaction.transaction_id}`} className="hidden text-sm">
-                                <table className="w-full text-xs border-collapse">
-                                  <thead>
-                                    <tr className="bg-gray-100 dark:bg-zinc-700">
-                                      <th className="border px-3 py-2 text-left">ประเภท</th>
-                                      <th className="border px-3 py-2 text-left">ชื่อรายการ</th>
-                                      <th className="border px-3 py-2 text-right">จำนวนเงิน</th>
-                                    </tr>
-                                  </thead>
-                                  <tbody>
-                                    {transaction.items.map((item, index) => (
-                                      <tr key={index} className="border-b hover:bg-gray-50 dark:hover:bg-zinc-700">
-                                        <td className="border px-3 py-2">{item.type || "-"}</td>
-                                        <td className="border px-3 py-2">{item.name || "-"}</td>
-                                        <td className="border px-3 py-2 text-right font-medium">
-                                          ฿{parseFloat(item.amount).toLocaleString()}
-                                        </td>
-                                      </tr>
-                                    ))}
-                                    <tr className="bg-gray-50 dark:bg-zinc-700 font-medium">
-                                      <td colSpan={2} className="border px-3 py-2 text-right">รวมทั้งสิ้น</td>
-                                      <td className="border px-3 py-2 text-right text-green-600">
-                                        ฿{transaction.total_amount?.toLocaleString() || 0}
-                                      </td>
-                                    </tr>
-                                  </tbody>
-                                </table>
                               </div>
                             )}
                           </div>
+                          {/* Items Panel */}
+                          {transaction.items && transaction.items.length > 0 && (
+                            <div id={`items-${transaction.transaction_id}`} className="hidden text-sm">
+                              <table className="w-full text-xs border-collapse">
+                                <thead>
+                                  <tr className="bg-gray-100 dark:bg-zinc-700">
+                                    <th className="border px-3 py-2 text-left">ประเภท</th>
+                                    <th className="border px-3 py-2 text-left">ชื่อรายการ</th>
+                                    <th className="border px-3 py-2 text-right">จำนวนเงิน</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {transaction.items.map((item, index) => (
+                                    <tr key={index} className="border-b hover:bg-gray-50 dark:hover:bg-zinc-700">
+                                      <td className="border px-3 py-2">{item.type || "-"}</td>
+                                      <td className="border px-3 py-2">{item.name || "-"}</td>
+                                      <td className="border px-3 py-2 text-right font-medium">
+                                        ฿{parseFloat(item.amount).toLocaleString()}
+                                      </td>
+                                    </tr>
+                                  ))}
+                                  <tr className="bg-gray-50 dark:bg-zinc-700 font-medium">
+                                    <td colSpan={2} className="border px-3 py-2 text-right">รวมทั้งสิ้น</td>
+                                    <td className="border px-3 py-2 text-right text-green-600">
+                                      ฿{transaction.total_amount?.toLocaleString() || 0}
+                                    </td>
+                                  </tr>
+                                </tbody>
+                              </table>
+                            </div>
+                          )}
                         </div>
-                      )}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm">
-                      {transaction.client_name || "-"}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm">
-                      {transaction.notes || "-"}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-green-600">
-                      ฿{transaction.total_amount?.toLocaleString() || 0}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm">
-                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                        transaction.payment_status === payment_status.COMPLETED
-                          ? "bg-green-100 text-green-800"
-                          : transaction.payment_status === payment_status.PENDING
-                          ? "bg-yellow-100 text-yellow-800"
-                          : "bg-red-100 text-red-800"
-                      }`}>
-                        {payment_status_display[transaction.payment_status || payment_status.PENDING]}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      </div>
+                    )}
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm">
+                  {transaction.client_name || "-"}
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm">
+                  {transaction.notes || "-"}
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-green-600">
+                  ฿{transaction.total_amount?.toLocaleString() || 0}
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm">
+                  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                    transaction.payment_status === payment_status.COMPLETED
+                    ? "bg-green-100 text-green-800"
+                    : transaction.payment_status === payment_status.PENDING
+                    ? "bg-yellow-100 text-yellow-800"
+                    : "bg-red-100 text-red-800"
+                  }`}>
+                    {payment_status_display[transaction.payment_status || payment_status.PENDING]}
+                  </span>
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                       <div className="flex space-x-2">
                         {transaction.payment_status === payment_status.PENDING && (
                           <button
@@ -540,11 +708,11 @@ export default function OtherIncomePage() {
                         )} 
 
                       </div>
-                    </td>
-                  </tr>
+                    </td>   
+                    </tr>
                 ))}
               </tbody>
-            </table>
+              </table>
             </div>
           </div>
         </div>
@@ -613,7 +781,7 @@ export default function OtherIncomePage() {
               >
                 ยกเลิก
               </button>
-              {imageUploading ? (
+                {imageUploading ? (
                   <button
                     disabled
                     className="px-4 py-2 text-white rounded-md bg-gray-400 cursor-not-allowed flex items-center"

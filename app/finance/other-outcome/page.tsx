@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
-import { getExpenseTransactions, updateTransactionStatus } from "@/app/firebase/firestoreFinance";
-import { ExpenseTransaction } from "@/app/finance/interface";
+import { getExpenseTransactions, updateTransactionStatus, getExpenseTransactionsCount, getAllExpenseTransactionsForExport } from "@/app/firebase/firestoreFinance";
+import { ExpenseTransaction, FinanceExpenseExcelRow } from "@/app/finance/interface";
 import { finance_transaction_type, payment_status, payment_status_display } from "@/app/finance/enum";
 import AddFinanceTransaction from "@/components/AddFinanceTransaction";
 import { Timestamp } from "firebase/firestore";
@@ -12,15 +12,24 @@ import { WalletCollection } from "@/app/finance/interface";
 import { getFile, uploadFile } from "@/app/firebase/storage";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import { useAuth } from "@/app/contexts/AuthContext";
+import ImportFinanceFromExcel from "@/components/ImportFinanceFromExcel";
+import FinanceFilter from "@/components/FinanceFilter";
+import * as XLSX from 'xlsx-js-style';
 
 export default function OtherOutcomePage() {
   const [transactions, setTransactions] = useState<ExpenseTransaction[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [showAddForm, setShowAddForm] = useState<boolean>(false);
+  const [showImportForm, setShowImportForm] = useState<boolean>(false);
   const [formTrigger, setFormTrigger] = useState<boolean>(false);
   const [wallets, setWallets] = useState<WalletCollection[]>([]);
   const [selectedTransactionNum, setSelectedTransactionNum] = useState<number>(10);
+  const [totalTransactions, setTotalTransactions] = useState<number>(0);
+  const [dateRange, setDateRange] = useState<{ start: Date | null; end: Date | null }>({
+    start: null,
+    end: null
+  });
   
   const [isPayModalOpen, setIsPayModalOpen] = useState<boolean>(false);
   const [selectedTransactionId, setSelectedTransactionId] = useState<string>("");
@@ -34,25 +43,33 @@ export default function OtherOutcomePage() {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [imageUploading, setImageUploading] = useState<boolean>(false);
   const [hoveredRow, setHoveredRow] = useState<string | null>(null);
+  const [totalAmount, setTotalAmount] = useState<number>(0);
   const { hasPermission } = useAuth();
 
-  
-  // Calculate total
-  const totalAmount = transactions.reduce((sum, transaction) => {
-    return transaction.payment_status === payment_status.COMPLETED
-      ? sum + (transaction.total_amount || 0)
-      : sum;
-  }, 0);
+  // Calculate total when transactions change
+  useEffect(() => {
+    const newTotal = transactions.reduce((sum, transaction) => {
+      return transaction.payment_status === payment_status.COMPLETED
+        ? sum + (transaction.total_amount || 0)
+        : sum;
+    }, 0);
+    setTotalAmount(newTotal);
+  }, [transactions]);
 
   useEffect(() => {
     fetchTransactions();
     fetchWallets();
-  }, [formTrigger, selectedTransactionNum]);
+    fetchTotalCount();
+  }, [formTrigger, selectedTransactionNum, dateRange]);
 
   const fetchTransactions = async () => {
     try {
       setIsLoading(true);
-      const data = await getExpenseTransactions(selectedTransactionNum);
+      const data = await getExpenseTransactions(
+        selectedTransactionNum, 
+        dateRange.start || undefined, 
+        dateRange.end || undefined
+      );
       setTransactions(data);
 
       setError(null);
@@ -61,6 +78,30 @@ export default function OtherOutcomePage() {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const fetchTotalCount = async () => {
+    try {
+      const count = await getExpenseTransactionsCount(
+        dateRange.start || undefined, 
+        dateRange.end || undefined
+      );
+      setTotalTransactions(count);
+    } catch (err) {
+      console.error("Error fetching total count:", err);
+    }
+  };
+
+  const handleDateRangeChange = (startDate: Date | null, endDate: Date | null) => {
+    setDateRange({ start: startDate, end: endDate });
+  };
+
+  const handleLimitChange = (limit: number) => {
+    setSelectedTransactionNum(limit);
+  };
+
+  const handleDateFilterReset = () => {
+    setSelectedTransactionNum(0); // Set to no limit to show all filtered data when date filter changes
   };
 
   const fetchWallets = async () => {
@@ -185,6 +226,114 @@ export default function OtherOutcomePage() {
     }));
   };
 
+  const handleExportToExcel = async () => {
+    try {
+      setIsLoading(true);
+      const allExpenseTransactions = await getAllExpenseTransactionsForExport(
+        dateRange.start || undefined,
+        dateRange.end || undefined
+      );
+
+      const excelData: FinanceExpenseExcelRow[] = allExpenseTransactions.map((transaction, idx) => ({
+        'ลำดับ': (idx + 1).toString(),
+        'รหัสรายการ': transaction.transaction_id || '-',
+        'วันที่': transaction.created_date
+          ? new Date(transaction.created_date.toDate()).toLocaleDateString('th-TH', {
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit'
+          })
+          : '-',
+        'ผู้ติดต่อ': transaction.client_name || '-',
+        'รายการ': transaction.items && transaction.items.length > 0 
+          ? transaction.items.map(item => item.name).join(', ') 
+          : '-',
+        'หมายเหตุ': transaction.notes || '-',
+        'ยอดรวมก่อนภาษี': Number((transaction.total_amount_no_vat || 0).toFixed(2)),
+        'ภาษีมูลค่าเพิ่ม': Number((transaction.total_vat || 0).toFixed(2)),
+        'ยอดรวมสุทธิ': Number((transaction.total_amount || 0).toFixed(2)),
+        'สถานะการชำระ': transaction.payment_status 
+          ? payment_status_display[transaction.payment_status] 
+          : 'ไม่ระบุ',
+        'ช่องทางชำระ': transaction.payment_deatils?.payment_method || '-'
+      }));
+
+      // Create worksheet from data
+      const ws = XLSX.utils.json_to_sheet(excelData);
+
+      // Add a summary row with Excel SUM formula
+      const totalRows = excelData.length + 1; // +1 for header row
+
+      excelData.push({
+        'ลำดับ': '',
+        'รหัสรายการ': '',
+        'วันที่': '',
+        'ผู้ติดต่อ': '',
+        'รายการ': 'รวมทั้งหมด',
+        'หมายเหตุ': '',
+        'ยอดรวมก่อนภาษี': { f: `SUM(G3:G${totalRows + 1})` },
+        'ภาษีมูลค่าเพิ่ม': { f: `SUM(H3:H${totalRows + 1})` },
+        'ยอดรวมสุทธิ': { f: `SUM(I3:I${totalRows + 1})` },
+        'สถานะการชำระ': '',
+        'ช่องทางชำระ': ''
+      });
+
+      // Move the table data below
+      XLSX.utils.sheet_add_json(ws, excelData, { origin: "A2", skipHeader: false });
+
+      // Add header and merge
+      const dateRangeText = dateRange.start && dateRange.end 
+        ? `ระหว่าง ${dateRange.start.toLocaleDateString('th-TH')} ถึง ${dateRange.end.toLocaleDateString('th-TH')}`
+        : 'ทั้งหมด';
+      
+      ws['A1'] = {
+        t: 's',
+        v: `รายงานรายจ่ายอื่นๆ ${dateRangeText}`,
+        s: {
+          font: { bold: true, sz: 11 },
+          alignment: { horizontal: 'center', vertical: 'center' },
+          fill: { patternType: "solid", fgColor: { rgb: "D9D9D9" } }
+        }
+      };
+      ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: Object.keys(excelData[0] || {}).length - 1 } }];
+
+      const colWidths = [
+        { wch: 5 },   // ลำดับ
+        { wch: 15 },  // รหัสรายการ
+        { wch: 12 },  // วันที่
+        { wch: 25 },  // ผู้ติดต่อ
+        { wch: 30 },  // รายการ
+        { wch: 20 },  // หมายเหตุ
+        { wch: 15 },  // ยอดรวมก่อนภาษี
+        { wch: 15 },  // ภาษีมูลค่าเพิ่ม
+        { wch: 15 },  // ยอดรวมสุทธิ
+        { wch: 15 },  // สถานะการชำระ
+        { wch: 15 }   // ช่องทางชำระ
+      ];
+      ws['!cols'] = colWidths;
+
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "รายจ่ายอื่นๆ");
+
+      // Generate filename with current date
+      const fileName = dateRange.start && dateRange.end 
+        ? `รายงานรายจ่ายอื่นๆ_${dateRange.start.toLocaleDateString('th-TH')}_${dateRange.end.toLocaleDateString('th-TH')}.xlsx`
+        : `รายงานรายจ่ายอื่นๆ_${new Date().toLocaleDateString('th-TH')}.xlsx`;
+
+      // Save file
+      XLSX.writeFile(wb, fileName);
+    } catch (error) {
+      console.error("Error exporting to Excel:", error);
+      setModalState({
+        isOpen: true,
+        title: ModalTitle.ERROR,
+        message: "เกิดข้อผิดพลาดในการส่งออกข้อมูล: " + (error instanceof Error ? error.message : String(error)),
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   return (
     <>
     <ProtectedRoute module='finance' action="view">
@@ -196,32 +345,41 @@ export default function OtherOutcomePage() {
         message={modalState.message}
       />
       
-      <div className="flex justify-between items-center mb-6">
+      <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center mb-6 gap-4">
         <h1 className="text-2xl font-bold">รายจ่ายอื่นๆ</h1>
-        <button
-          onClick={() => setShowAddForm(!showAddForm)}
-          disabled={!hasPermission("finance", "create")}
-          className="mt-2 sm:mt-0 text-white py-2 px-4 rounded-md bg-gradient-to-r from-gray-800 to-gray-900 hover:from-gray-700 hover:to-gray-800 transition w-[200px] sm:w-auto"
-        >
-          {showAddForm ? "ปิดฟอร์ม" : "สร้างรายจ่าย"}
-        </button>
+        <div className="flex flex-col sm:flex-row gap-2 w-full xl:w-auto">
+          <button
+            onClick={() => setShowAddForm(!showAddForm)}
+            disabled={!hasPermission("finance", "create")}
+            className="text-white py-2 px-4 rounded-md bg-gradient-to-r from-gray-800 to-gray-900 hover:from-gray-700 hover:to-gray-800 transition flex-1 sm:flex-none text-sm sm:text-base whitespace-nowrap min-w-0"
+          >
+            {showAddForm ? "ปิดฟอร์ม" : "สร้างรายจ่าย"}
+          </button>
+          <button
+            onClick={() => setShowImportForm(!showImportForm)}
+            disabled={!hasPermission("finance", "create")}
+            className="text-white py-2 px-4 rounded-md bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 transition flex-1 sm:flex-none text-sm sm:text-base whitespace-nowrap min-w-0"
+          >
+            {showImportForm ? "ปิดการนำเข้า" : "นำเข้า Excel"}
+          </button>
+          <button
+            onClick={handleExportToExcel}
+            disabled={isLoading || !hasPermission("finance", "view")}
+            className="text-white py-2 px-4 rounded-md bg-gradient-to-r from-green-600 to-green-700 hover:from-green-500 hover:to-green-600 transition flex-1 sm:flex-none text-sm sm:text-base whitespace-nowrap min-w-0 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {isLoading ? "กำลังส่งออก..." : "ส่งออก Excel"}
+          </button>
+        </div>
       </div>
-      <div className="flex items-center space-x-2 text-sm mb-4">
-        <span className="text-gray-500 dark:text-gray-400">แสดง:</span>
-        <select
-          className="border rounded-md px-2 py-1 bg-white dark:bg-zinc-700 dark:border-zinc-600"
-          value={selectedTransactionNum}
-          onChange={(e) => {
-            const limit = parseInt(e.target.value);
-            setSelectedTransactionNum(limit);
-          }}
-        >
-          <option value="5">5 รายการ</option>
-          <option value="10">10 รายการ</option>
-          <option value="50">50 รายการ</option>
-          <option value="100">100 รายการ</option>
-        </select>
-      </div>
+      
+      <FinanceFilter
+        onDateRangeChange={handleDateRangeChange}
+        onLimitChange={handleLimitChange}
+        transactionCount={totalTransactions}
+        totalDisplayed={transactions.length}
+        selectedLimit={selectedTransactionNum}
+        onDateFilterReset={handleDateFilterReset}
+      />
 
       {showAddForm && (
         <div className="mb-8 bg-white dark:bg-zinc-800 rounded-xl shadow-sm overflow-hidden border border-gray-100 dark:border-zinc-700 p-6">
@@ -229,6 +387,18 @@ export default function OtherOutcomePage() {
             transactionType={finance_transaction_type.EXPENSE} 
             trigger={formTrigger} 
             setTrigger={setFormTrigger} 
+          />
+        </div>
+      )}
+
+      {showImportForm && (
+        <div className="mb-8">
+          <ImportFinanceFromExcel 
+            transactionType={finance_transaction_type.EXPENSE}
+            onImportSuccess={() => {
+              setFormTrigger(!formTrigger);
+              setShowImportForm(false);
+            }}
           />
         </div>
       )}
