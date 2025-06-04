@@ -1,30 +1,38 @@
 // Import the functions you need from the SDKs you need
 import { getAnalytics } from "firebase/analytics";
-
-import { initializeApp, getApps } from "firebase/app";
-//import { firebaseConfig } from "./config";
+import { initializeApp, getApps, FirebaseOptions } from "firebase/app";
 import { getAuth } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
-// TODO: Add SDKs for Firebase products that you want to use
-// https://firebase.google.com/docs/web/setup#available-libraries
+import { initializeAppCheck, ReCaptchaV3Provider } from "firebase/app-check";
 
-// Your web app's Firebase configuration
-// For Firebase JS SDK v7.20.0 and later, measurementId is optional
-const firebaseConfig = {
-  apiKey: "AIzaSyDak0XH1Fu6N8a21zyUZm2BbpOuajZST4s",
-  authDomain: "arumstore-inventory.firebaseapp.com",
-  projectId: "arumstore-inventory",
-  storageBucket: "arumstore-inventory.firebasestorage.app",
-  messagingSenderId: "1049773607158",
-  appId: "1:1049773607158:web:508a5d0d32bf60163ac4d7",
-  measurementId: "G-BPJSSK3SX0"
-};
+let firebaseConfig: FirebaseOptions;
+
+if (typeof process !== 'undefined' && process.env.FIREBASE_WEBAPP_CONFIG) {
+  console.log("Using Firebase config from FIREBASE_WEBAPP_CONFIG (likely production)");
+  firebaseConfig = JSON.parse(process.env.FIREBASE_WEBAPP_CONFIG);
+} else {
+  console.log("Using local development Firebase config");
+  firebaseConfig = {
+    apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY!,
+    authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN!,
+    projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID!,
+    storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET!,
+    messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID!,
+    appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID!,
+    measurementId: process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID!,
+  };
+}
 
 // Initialize Firebase
-export const firebaseApp =
-  getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0];
+export const firebaseApp = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0];
 export const auth = getAuth(firebaseApp);
 export const db = getFirestore(firebaseApp);
-const STORAGE_FOLDER_PATH = "gs://arumstore-inventory.firebasestorage.app";
-export const storage = getStorage(firebaseApp, STORAGE_FOLDER_PATH);
+export const storage = getStorage(firebaseApp);
+export const appCheck = initializeAppCheck(firebaseApp, {
+  provider: new ReCaptchaV3Provider('6Lexs1QrAAAAAL70qusLE9u7jXRPm6B1fENLGDnF'),
+
+  // Optional argument. If true, the SDK automatically refreshes App Check
+  // tokens as needed.
+  isTokenAutoRefreshEnabled: true
+});
