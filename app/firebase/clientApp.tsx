@@ -29,10 +29,11 @@ export const firebaseApp = getApps().length === 0 ? initializeApp(firebaseConfig
 export const auth = getAuth(firebaseApp);
 export const db = getFirestore(firebaseApp);
 export const storage = getStorage(firebaseApp);
-export const appCheck = initializeAppCheck(firebaseApp, {
-  provider: new ReCaptchaV3Provider('6Lexs1QrAAAAAL70qusLE9u7jXRPm6B1fENLGDnF'),
 
-  // Optional argument. If true, the SDK automatically refreshes App Check
-  // tokens as needed.
-  isTokenAutoRefreshEnabled: true
-});
+// Only initialize App Check in the browser
+if (typeof window !== "undefined") {
+  initializeAppCheck(firebaseApp, {
+    provider: new ReCaptchaV3Provider('6Lexs1QrAAAAAL70qusLE9u7jXRPm6B1fENLGDnF'),
+    isTokenAutoRefreshEnabled: true
+  });
+}
