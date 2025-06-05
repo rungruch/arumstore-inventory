@@ -51,6 +51,7 @@ interface OrderState {
   branch_id: string;
   warehouse: string;
   shipping_method: string;
+  shipping_address: string;
   notes: string;
   shipping_cost: number;
 }
@@ -140,6 +141,7 @@ export default function AddSellOrderForm({
     branch_id: "",
     warehouse: "คลังสินค้าหลัก",
     shipping_method: "หน้าร้าน",
+    shipping_address: "",
     notes: "",
     shipping_cost: 0
   });
@@ -188,6 +190,7 @@ export default function AddSellOrderForm({
           branch_id: transactionData.branch_id || "",
           warehouse: transactionData.warehouse || "",
           shipping_method: transactionData.shipping_method || "",
+          shipping_address: transactionData.shipping_address || "",
           notes: transactionData.notes || "",
           shipping_cost: Number(transactionData.shipping_cost) || 0
         }));
@@ -288,7 +291,7 @@ export default function AddSellOrderForm({
     }
   };
 
-  const handleChange = (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>): void => {
+  const handleChange = (e: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>): void => {
     const { name, value } = e.target;
     setOrderState(prev => ({
       ...prev,
@@ -474,6 +477,7 @@ export default function AddSellOrderForm({
         branch_id: "",
         warehouse: "คลังสินค้าหลัก",
         shipping_method: "หน้าร้าน",
+        shipping_address: "",
         notes: "",
         shipping_cost: 0
       });
@@ -634,7 +638,7 @@ export default function AddSellOrderForm({
               </div>
             </div>
             <div className="p-4 border border-gray-200 rounded-lg dark:border-gray-700 bg-white dark:bg-zinc-800 shadow-md">
-              <h3 className="text-sm font-semibold mb-3 text-gray-700 dark:text-gray-300">ข้อมูลลูกค้าจัดส่ง</h3>
+              <h3 className="text-sm font-semibold mb-3 text-gray-700 dark:text-gray-300">ข้อมูลใบกำกับภาษี</h3>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3 p-3 rounded-md dark:border-gray-700 mb-3 ">
                 <div className="relative">
                   <input 
@@ -854,7 +858,19 @@ export default function AddSellOrderForm({
               />
               </div>
             </div>
+              <h3 className="text-sm font-semibold mb-3 text-gray-700 dark:text-gray-300">ข้อมูลการจัดส่ง</h3>
+              <div className="relative">
+                <label className="absolute -top-2 left-2 text-xs bg-white dark:bg-zinc-800 px-1 text-gray-500 dark:text-gray-400">ที่อยู่จัดส่ง</label>
+                <textarea
+                  name="shipping_address"
+                  value={orderState.shipping_address || ''}
+                  onChange={handleChange}
+                  rows={3}
+                  className="w-full border p-2 pt-1 rounded-md text-sm dark:border-gray-700 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all resize-none"
+                />
+              </div>
           </div>
+
 
           {validationError && <p className="text-red-500 text-sm mb-4">{validationError}</p>}
           <div className="flex justify-end space-x-2 mt-4">

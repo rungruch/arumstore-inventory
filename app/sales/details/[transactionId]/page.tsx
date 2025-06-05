@@ -41,6 +41,7 @@ interface TransactionDetails {
   client_email?: string;
   client_address?: string;
   client_chat_name?: string;
+  shipping_address?: string;
   status: string;
   payment_status: string;
   shipping_status?: string;
@@ -395,6 +396,17 @@ export default function SalesDetailsPage() {
                     </label>
                     <p className="text-base text-gray-900 dark:text-white">{transaction.client_address || '-'}</p>
                   </div>
+                  {(transaction.shipping_details?.shipping_address || transaction.shipping_address) && (
+                    <div className="md:col-span-2">
+                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1 flex items-center">
+                        <Truck size={14} className="mr-1" />
+                        ที่อยู่จัดส่ง
+                      </label>
+                      <p className="text-base text-gray-900 dark:text-white">
+                        {transaction.shipping_details?.shipping_address || transaction.shipping_address || '-'}
+                      </p>
+                    </div>
+                  )}
                   {transaction.tax_id && (
                     <>
                       <div>

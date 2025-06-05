@@ -1456,7 +1456,8 @@ export const updateShippingDetails = async (
     shipping_method: string,
     recipient_name: string,
     tracking_number?: string,
-    image: string
+    image: string,
+    shipping_address?: string
   },
   created_by: string
 ) => {

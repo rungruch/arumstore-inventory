@@ -15,13 +15,16 @@ interface ShippingDetailsFormProps {
     recipient_name: string;
     tracking_number?: string;
     image?: string;
+    shipping_address?: string;
   };
+  orderShippingAddress?: string;
   onSubmitSuccess: () => void;
   onCancel: () => void;
 }
 export default function ShippingDetailsForm({
   transactionId,
   currentShippingMethods,
+  orderShippingAddress,
   currentShippingDetails,
   onSubmitSuccess,
   onCancel
@@ -45,6 +48,9 @@ export default function ShippingDetailsForm({
   );
   const [trackingNumber, setTrackingNumber] = useState(
     currentShippingDetails?.tracking_number || ''
+  );
+  const [shippingAddress, setShippingAddress] = useState(
+    currentShippingDetails?.shipping_address || orderShippingAddress || ''
   );
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -171,6 +177,7 @@ export default function ShippingDetailsForm({
         recipient_name: recipientName,
         tracking_number: trackingNumber || "",
         image: imageUrl || "",
+        shipping_address: shippingAddress,
       }, currentUser?.displayName || currentUser?.email || 'Unknown User');
       setLoadingModalState({ isOpen: false, title: "", message: "" });
       // Call success callback
@@ -267,6 +274,19 @@ export default function ShippingDetailsForm({
               value={trackingNumber}
               onChange={(e) => setTrackingNumber(e.target.value)}
               className="w-full p-2 border rounded dark:border-gray-300"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="shipping_address" className="block mb-2">ที่อยู่จัดส่ง</label>
+            <textarea
+              id="shipping_address"
+              disabled={true}
+              value={shippingAddress}
+              onChange={e => setShippingAddress(e.target.value)}
+              rows={3}
+              className="w-full p-2 border rounded dark:border-gray-300"
+              placeholder="กรอกที่อยู่จัดส่ง..."
             />
           </div>
 

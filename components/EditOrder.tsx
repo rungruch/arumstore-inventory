@@ -50,6 +50,7 @@ interface OrderState {
   branch_id: string;
   warehouse: string;
   shipping_method: string;
+  shipping_address: string;
   notes: string;
   shipping_cost: number;
 }
@@ -142,6 +143,7 @@ export default function EditSellOrderForm({
     branch_id: "",
     warehouse: "คลังสินค้าหลัก",
     shipping_method: "หน้าร้าน",
+    shipping_address: "",
     notes: "",
     shipping_cost: 0
   });
@@ -209,6 +211,7 @@ export default function EditSellOrderForm({
           branch_id: transactionData.branch_id || "",
           warehouse: transactionData.warehouse || "",
           shipping_method: transactionData.shipping_method || "",
+          shipping_address: transactionData.shipping_address || "",
           notes: transactionData.notes || "",
           shipping_cost: Number(transactionData.shipping_cost) || 0
         }));
@@ -315,7 +318,7 @@ export default function EditSellOrderForm({
   //   }
   // };
 
-  const handleChange = (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>): void => {
+  const handleChange = (e: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>): void => {
     const { name, value } = e.target;
     setOrderState(prev => ({
       ...prev,
@@ -478,6 +481,7 @@ export default function EditSellOrderForm({
         branch_id: orderState.branch_id,
         warehouse: orderState.warehouse,
         shipping_method: orderState.shipping_method,
+        shipping_address: orderState.shipping_address,
         notes: orderState.notes,
         shipping_cost: Number(orderState.shipping_cost),
         
@@ -856,7 +860,16 @@ export default function EditSellOrderForm({
                     </>
                   )}
                 </select>
-              
+
+              <h3 className="text-sm font-semibold mb-2">ที่อยู่จัดส่ง</h3>
+              <textarea
+                name="shipping_address"
+                value={orderState.shipping_address}
+                onChange={handleChange}
+                rows={3}
+                className="w-full border p-2 pt-1 rounded-md text-sm dark:border-gray-700 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all resize-none mb-2"
+              />
+
               <h3 className="text-sm font-semibold mb-2">หมายเหตุ</h3>
               <input 
                 type="text" 

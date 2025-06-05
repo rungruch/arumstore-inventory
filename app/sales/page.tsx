@@ -68,10 +68,12 @@ export default function salesPage() {
     transactionId: string | null;
     setShippingMethods?: any | null;
     currentShippingDetails?: any;
+    orderShippingAddress?: string;
   }>({
     isOpen: false,
     transactionId: null,
-    currentShippingDetails: undefined
+    currentShippingDetails: undefined,
+    orderShippingAddress: undefined
   });
   const [hoveredRow, setHoveredRow] = useState<string | null>(null);
   const [tooltipPosition, setTooltipPosition] = useState({ x: 0, y: 0 });
@@ -293,12 +295,14 @@ export default function salesPage() {
   };
 
   // Update the function to open shipping details modal with current details
-  const openShippingDetailsModal = (transactionId: string,shipping_method: string, currentShippingDetails?: any) => {
+  const openShippingDetailsModal = (transactionId: string, shipping_method: string, currentShippingAddress: any, currentShippingDetails?: any) => {
+    console.log(currentShippingAddress);
     setShippingDetailsModal({
       isOpen: true,
       transactionId: transactionId,
       setShippingMethods: shipping_method,
-      currentShippingDetails: currentShippingDetails
+      currentShippingDetails: currentShippingDetails,
+      orderShippingAddress: currentShippingAddress
     });
   };
 
@@ -528,17 +532,16 @@ export default function salesPage() {
           transactionId={shippingDetailsModal.transactionId}
           currentShippingMethods={shippingDetailsModal.setShippingMethods}
           currentShippingDetails={shippingDetailsModal.currentShippingDetails?.shipping_details}
+          orderShippingAddress={shippingDetailsModal.orderShippingAddress}
           onSubmitSuccess={() => {
             // Close the modal
             closeShippingDetailsModal();
-
             // Show success modal
             setModalState({
               isOpen: true,
               title: ModalTitle.SUCCESS,
               message: "บันทึกข้อมูลการจัดส่งสำเร็จ"
             });
-
             // Refresh data
             setTrigger(prev => !prev);
           }}
@@ -1125,7 +1128,7 @@ export default function salesPage() {
                   >
                     {data.shipping_details ? (
                       <div
-                        onClick={() => openShippingDetailsModal(data.transaction_id,data.shipping_method, data)}
+                      onClick={() => openShippingDetailsModal(data.transaction_id, data.shipping_method, data.shipping_address, data)}
                       >
                         <div
                           className="cursor-pointer hover:underline"
@@ -1179,7 +1182,7 @@ export default function salesPage() {
                     ) : (
                         hasPermission('sales', 'edit') ? (
                         <button
-                          onClick={() => openShippingDetailsModal(data.transaction_id,data.shipping_method)}
+                          onClick={() => openShippingDetailsModal(data.transaction_id,data.shipping_method, data.shipping_address)}
                           className="text-gray-600 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300 flex items-center gap-1 transition-colors duration-200"
                         >
                           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
