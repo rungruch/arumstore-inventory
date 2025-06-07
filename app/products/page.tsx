@@ -15,6 +15,7 @@ import { ModalTitle } from '@/components/enum';
 import ProtectedRoute from "@/components/ProtectedRoute";
 import { useAuth } from '@/app/contexts/AuthContext';
 import { useUserActivity } from "@/hooks/useUserActivity";
+import ImportProductsFromExcel from "@/components/ImportProductsFromExcel";
 
 interface ModalState {
   isOpen: boolean;
@@ -27,6 +28,7 @@ export default function ProductPage() {
   const [search, setSearch] = useState(""); // Search input state
   const [data, setDatas] = useState<any>([]); // Current categories
   const [showPopup, setShowPopup] = useState(false); // Add popup visibility
+  const [showImportForm, setShowImportForm] = useState(false); // Import form visibility
   const [lastDoc, setLastDoc] = useState<any | null>(null); // Last document for pagination
   const [currentPage, setCurrentPage] = useState(1); // Current page number
   const [totalData, setTotalData] = useState(0); // Total number of categories
@@ -167,6 +169,13 @@ export default function ProductPage() {
 
   // Toggle Add Category Popup
   const togglePopup = () => setShowPopup(!showPopup);
+  
+  const toggleImportForm = () => setShowImportForm(!showImportForm);
+  
+  const handleImportSuccess = () => {
+    setShowImportForm(false);
+    setTrigger(!trigger); // Refresh the product list
+  };
 
   // Calculate total pages
   const totalPages = Math.ceil(totalData / pageSize);
@@ -228,12 +237,20 @@ export default function ProductPage() {
           }}
         />
         {hasPermission('products', 'create') && (
-          <button
-            onClick={togglePopup}
-            className="text-white py-3 px-4 sm:px-6 rounded-lg bg-gradient-to-r from-slate-700 to-slate-800 hover:from-slate-800 hover:to-slate-900 dark:from-slate-600 dark:to-slate-700 dark:hover:from-slate-700 dark:hover:to-slate-800 transition-all duration-300 shadow-lg hover:shadow-xl transform hover:scale-105 font-semibold tracking-wide text-sm sm:text-base whitespace-nowrap"
-          >
-            เพิ่มสินค้า
-          </button>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <button
+              onClick={togglePopup}
+              className="text-white py-3 px-4 sm:px-6 rounded-lg bg-gradient-to-r from-slate-700 to-slate-800 hover:from-slate-800 hover:to-slate-900 dark:from-slate-600 dark:to-slate-700 dark:hover:from-slate-700 dark:hover:to-slate-800 transition-all duration-300 shadow-lg hover:shadow-xl transform hover:scale-105 font-semibold tracking-wide text-sm sm:text-base whitespace-nowrap"
+            >
+              เพิ่มสินค้า
+            </button>
+            <button
+              onClick={toggleImportForm}
+              className="text-white py-3 px-4 sm:px-6 rounded-lg bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 dark:from-emerald-700 dark:to-emerald-800 dark:hover:from-emerald-800 dark:hover:to-emerald-900 transition-all duration-300 shadow-lg hover:shadow-xl transform hover:scale-105 font-semibold tracking-wide text-sm sm:text-base whitespace-nowrap"
+            >
+              นำเข้าจาก Excel
+            </button>
+          </div>
         )}
       </div>
 
@@ -246,6 +263,14 @@ export default function ProductPage() {
       ) : (
         <div className={`transition-opacity duration-500 ${loading ? "opacity-0" : "opacity-100"}`}>
           {showPopup && <div className="mb-6"><AddProductPopup trigger={trigger} setTrigger={setTrigger} /></div>}
+          {showImportForm && (
+            <div className="mb-6">
+              <ImportProductsFromExcel 
+                onImportSuccess={handleImportSuccess}
+                onClose={() => setShowImportForm(false)}
+              />
+            </div>
+          )}
           <div className="bg-white dark:bg-zinc-800 rounded-lg shadow-lg overflow-hidden">
             <FlexTable
               datas={data}

@@ -39,6 +39,8 @@ export default function ProductListPage() {
   const [categories, setCategories] = useState<any[]>([]);
   const [warehouses, setWarehouses] = useState<any[]>([]);
   const [hasMore, setHasMore] = useState(false);
+  const [allSearchResults, setAllSearchResults] = useState<any[]>([]); // Store all search results for client-side pagination
+  const [isSearchMode, setIsSearchMode] = useState(false); // Track if we're in search mode
   const { hasPermission } = useAuth();
   const [selectedStock, setSelectedStock] = useState<{
     productName: string;
@@ -97,40 +99,53 @@ export default function ProductListPage() {
     fetchData();
   }, [pageSize, trigger, warehouseFilter, categoryFilter]);
 
-  // Handle page size change
+  // Handle page size change (works for both server-side and client-side pagination)
   const handlePageSizeChange = async (event: React.ChangeEvent<HTMLSelectElement>) => {
     const newSize = Number(event.target.value);
     setPageSize(newSize);
     setCurrentPage(1);
-    setLastDoc(null);
 
-    try {
-      setLoading(true);
+    if (isSearchMode) {
+      // Client-side pagination for search results
+      const startIndex = 0;
+      const endIndex = Math.min(newSize, allSearchResults.length);
+      const newPageData = allSearchResults.slice(startIndex, endIndex);
+      
+      setDatas(newPageData);
+      setHasMore(allSearchResults.length > newSize);
+    } else {
+      // Server-side pagination for regular/filtered results
+      setLastDoc(null);
 
-      // Use the new combined filter function
-      const filters: { category?: string; warehouse?: string } = {};
-      if (categoryFilter) filters.category = categoryFilter;
-      if (warehouseFilter) filters.warehouse = warehouseFilter;
+      try {
+        setLoading(true);
 
-      const result = await getProductFiltered(filters, null, newSize);
+        const filters: { category?: string; warehouse?: string } = {};
+        if (categoryFilter) filters.category = categoryFilter;
+        if (warehouseFilter) filters.warehouse = warehouseFilter;
 
-      setDatas(result.data);
-      setLastDoc(result.lastDoc);
-      setTotalData(result.totalCount);
-      setHasMore(result.hasMore || false);
-    } catch (error) {
-      console.error("Error fetching data:", error);
-    } finally {
-      setLoading(false);
+        const result = await getProductFiltered(filters, null, newSize);
+
+        setDatas(result.data);
+        setLastDoc(result.lastDoc);
+        setTotalData(result.totalCount);
+        setHasMore(result.hasMore || false);
+      } catch (error) {
+        console.error("Error fetching data:", error);
+      } finally {
+        setLoading(false);
+      }
     }
   };
 
-  // Handle search functionality
+  // Handle search functionality with client-side pagination
   const handleSearch = async () => {
     try {
       setLoading(true);
       if (search.trim() === "") {
-        // Reset to paginated behavior when search is cleared
+        // Reset to server-side paginated behavior when search is cleared
+        setIsSearchMode(false);
+        setAllSearchResults([]);
         setCurrentPage(1);
         setLastDoc(null);
 
@@ -146,7 +161,8 @@ export default function ProductListPage() {
         setTotalData(result.totalCount);
         setHasMore(result.hasMore || false);
       } else {
-        // Perform search and reset pagination
+        // Perform search and enable client-side pagination
+        setIsSearchMode(true);
         const searchResults = await getProductByName(search, ProductStatus.ACTIVE);
 
         // Apply filters client-side to search results
@@ -167,11 +183,19 @@ export default function ProductListPage() {
           });
         }
 
-        setDatas(filteredResults);
-        setCurrentPage(1);
+        // Store all search results and set up client-side pagination
+        setAllSearchResults(filteredResults);
         setTotalData(filteredResults.length);
+        setCurrentPage(1);
         setLastDoc(null);
-        setHasMore(false);
+
+        // Calculate client-side pagination
+        const startIndex = 0;
+        const endIndex = Math.min(pageSize, filteredResults.length);
+        const currentPageData = filteredResults.slice(startIndex, endIndex);
+        
+        setDatas(currentPageData);
+        setHasMore(filteredResults.length > pageSize);
       }
     } catch (error) {
       console.error("Error during search:", error);
@@ -180,54 +204,90 @@ export default function ProductListPage() {
     }
   };
 
-  // Handle next page navigation
+  // Handle next page navigation (works for both server-side and client-side pagination)
   const handleNextPage = async () => {
-    if (!lastDoc || !hasMore || currentPage === Math.ceil(totalData / pageSize)) return; // Prevent invalid navigation
-    try {
-      setLoading(true);
-
-      // Use the new combined filter function for pagination
-      const filters: { category?: string; warehouse?: string } = {};
-      if (categoryFilter) filters.category = categoryFilter;
-      if (warehouseFilter) filters.warehouse = warehouseFilter;
-
-      const result = await getProductFiltered(filters, lastDoc, pageSize);
-
-      setDatas(result.data);
-      setLastDoc(result.lastDoc);
-      setHasMore(result.hasMore || false);
+    if (isSearchMode) {
+      // Client-side pagination for search results
+      if (currentPage >= Math.ceil(totalData / pageSize)) return;
+      
+      const startIndex = currentPage * pageSize;
+      const endIndex = Math.min(startIndex + pageSize, allSearchResults.length);
+      const nextPageData = allSearchResults.slice(startIndex, endIndex);
+      
+      setDatas(nextPageData);
       setCurrentPage(currentPage + 1);
-    } catch (error) {
-      console.error("Error fetching next page:", error);
-    } finally {
-      setLoading(false);
+      setHasMore(endIndex < allSearchResults.length);
+    } else {
+      // Server-side pagination for regular/filtered results
+      if (!lastDoc || !hasMore || currentPage === Math.ceil(totalData / pageSize)) return;
+      
+      try {
+        setLoading(true);
+
+        const filters: { category?: string; warehouse?: string } = {};
+        if (categoryFilter) filters.category = categoryFilter;
+        if (warehouseFilter) filters.warehouse = warehouseFilter;
+
+        const result = await getProductFiltered(filters, lastDoc, pageSize);
+
+        setDatas(result.data);
+        setLastDoc(result.lastDoc);
+        setHasMore(result.hasMore || false);
+        setCurrentPage(currentPage + 1);
+      } catch (error) {
+        console.error("Error fetching next page:", error);
+      } finally {
+        setLoading(false);
+      }
     }
   };
 
-  // Handle previous page navigation
+  // Handle previous page navigation (works for both server-side and client-side pagination)
   const handlePrevPage = async () => {
-    if (currentPage <= 1) return; // Prevent invalid navigation
-    try {
-      setLoading(true);
+    if (currentPage <= 1) return;
+    
+    if (isSearchMode) {
+      // Client-side pagination for search results
+      const startIndex = (currentPage - 2) * pageSize;
+      const endIndex = startIndex + pageSize;
+      const prevPageData = allSearchResults.slice(startIndex, endIndex);
+      
+      setDatas(prevPageData);
       setCurrentPage(currentPage - 1);
+      setHasMore(endIndex < allSearchResults.length);
+    } else {
+      // Server-side pagination for regular/filtered results
+      // For server-side pagination going backwards, we'll fetch from the beginning
+      // and paginate forward to the desired page
+      try {
+        setLoading(true);
+        
+        const targetPage = currentPage - 1;
+        const filters: { category?: string; warehouse?: string } = {};
+        if (categoryFilter) filters.category = categoryFilter;
+        if (warehouseFilter) filters.warehouse = warehouseFilter;
 
-      // For previous page, we need to start from the beginning and page forward
-      // Use the new combined filter function
-      const filters: { category?: string; warehouse?: string } = {};
-      if (categoryFilter) filters.category = categoryFilter;
-      if (warehouseFilter) filters.warehouse = warehouseFilter;
-
-      // This is simplified - in a production app you might want to maintain
-      // a history of lastDoc values to navigate backward more efficiently
-      const result = await getProductFiltered(filters, null, pageSize);
-
-      setDatas(result.data);
-      setLastDoc(result.lastDoc);
-      setHasMore(result.hasMore || false);
-    } catch (error) {
-      console.error("Error fetching previous page:", error);
-    } finally {
-      setLoading(false);
+        // Fetch from beginning to reach the target page
+        let currentDoc = null;
+        let pageData = null;
+        
+        for (let i = 1; i < targetPage; i++) {
+          const result = await getProductFiltered(filters, currentDoc, pageSize);
+          currentDoc = result.lastDoc;
+        }
+        
+        // Now fetch the actual target page
+        const result = await getProductFiltered(filters, currentDoc, pageSize);
+        
+        setDatas(result.data);
+        setLastDoc(result.lastDoc);
+        setHasMore(result.hasMore || false);
+        setCurrentPage(targetPage);
+      } catch (error) {
+        console.error("Error fetching previous page:", error);
+      } finally {
+        setLoading(false);
+      }
     }
   };
 
@@ -655,9 +715,9 @@ export default function ProductListPage() {
               <div className="flex items-center justify-center sm:justify-end gap-2">
                 <button
                   onClick={handlePrevPage}
-                  disabled={currentPage === 1 || search.trim() !== ""}
+                  disabled={currentPage === 1}
                   className={`flex items-center justify-center w-10 h-10 rounded-lg transition-all duration-200 ${
-                    currentPage === 1 || search.trim() !== ""
+                    currentPage === 1
                       ? "bg-gray-100 dark:bg-gray-700 text-gray-400 dark:text-gray-500 cursor-not-allowed"
                       : "bg-gradient-to-r from-green-700 to-green-800 hover:from-green-800 hover:to-green-900 dark:from-green-600 dark:to-green-700 dark:hover:from-green-700 dark:hover:to-green-800 text-white shadow-lg hover:shadow-xl transform hover:scale-105"
                   }`}
@@ -673,9 +733,15 @@ export default function ProductListPage() {
                 
                 <button
                   onClick={handleNextPage}
-                  disabled={!hasMore || currentPage === totalPages || !lastDoc || search.trim() !== ""}
+                  disabled={
+                    isSearchMode 
+                      ? currentPage >= Math.ceil(totalData / pageSize)
+                      : (!hasMore || currentPage === totalPages || !lastDoc)
+                  }
                   className={`flex items-center justify-center w-10 h-10 rounded-lg transition-all duration-200 ${
-                    !hasMore || currentPage === totalPages || !lastDoc || search.trim() !== ""
+                    (isSearchMode 
+                      ? currentPage >= Math.ceil(totalData / pageSize)
+                      : (!hasMore || currentPage === totalPages || !lastDoc))
                       ? "bg-gray-100 dark:bg-gray-700 text-gray-400 dark:text-gray-500 cursor-not-allowed"
                       : "bg-gradient-to-r from-green-700 to-green-800 hover:from-green-800 hover:to-green-900 dark:from-green-600 dark:to-green-700 dark:hover:from-green-700 dark:hover:to-green-800 text-white shadow-lg hover:shadow-xl transform hover:scale-105"
                   }`}

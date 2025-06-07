@@ -258,12 +258,12 @@ export default function ImportContactsFromExcel({ onImportSuccess }: ImportConta
         <CardContent className="space-y-4">
           {!showPreview && !importResult && (
             <div className="space-y-4">
-              <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center">
-                <FileSpreadsheet className="mx-auto h-12 w-12 text-gray-400 mb-4" />
-                <p className="text-sm text-gray-600 mb-4">
+              <div className="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg p-6 text-center">
+                <FileSpreadsheet className="mx-auto h-12 w-12 text-gray-400 dark:text-gray-500 mb-4" />
+                <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
                   อัปโหลดไฟล์ Excel ที่มีรูปแบบคอลัมน์ดังนี้ (เฉพาะคอลัมน์ "ชื่อ" เท่านั้นที่จำเป็น):
                 </p>
-                <div className="text-xs bg-gray-50 p-3 rounded mb-4 font-mono">
+                <div className="text-xs bg-gray-50 dark:bg-gray-800 p-3 rounded mb-4 font-mono text-gray-700 dark:text-gray-300">
                   #, ชื่อ, เลขประจำตัวผู้เสียภาษี, เบอร์โทรศัพท์, อีเมล, ที่อยู่, Facebook, LINE, Instagram
                 </div>
                 <div className="flex flex-col sm:flex-row gap-3 items-center">
@@ -297,7 +297,7 @@ export default function ImportContactsFromExcel({ onImportSuccess }: ImportConta
           {showPreview && (
             <div className="space-y-4">
               <div className="flex items-center justify-between">
-                <h3 className="text-lg font-semibold">
+                <h3 className="text-lg font-semibold dark:text-gray-100">
                   ตัวอย่างข้อมูล ({previewData.length} รายการ)
                 </h3>
                 <Button variant="outline" size="sm" onClick={resetImport}>
@@ -306,23 +306,23 @@ export default function ImportContactsFromExcel({ onImportSuccess }: ImportConta
                 </Button>
               </div>
               
-              <div className="max-h-60 overflow-auto border rounded">
+              <div className="max-h-60 overflow-auto border dark:border-gray-600 rounded">
                 <table className="w-full text-sm">
-                  <thead className="bg-gray-50 sticky top-0">
+                  <thead className="bg-gray-50 dark:bg-gray-800 sticky top-0">
                     <tr>
-                      <th className="p-2 text-left">ชื่อ</th>
-                      <th className="p-2 text-left">เบอร์โทรศัพท์</th>
-                      <th className="p-2 text-left">อีเมล</th>
-                      <th className="p-2 text-left">Facebook</th>
+                      <th className="p-2 text-left text-gray-700 dark:text-gray-300">ชื่อ</th>
+                      <th className="p-2 text-left text-gray-700 dark:text-gray-300">เบอร์โทรศัพท์</th>
+                      <th className="p-2 text-left text-gray-700 dark:text-gray-300">อีเมล</th>
+                      <th className="p-2 text-left text-gray-700 dark:text-gray-300">Facebook</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className="dark:bg-gray-900">
                     {previewData.slice(0, 10).map((contact, index) => (
-                      <tr key={index} className="border-b">
-                        <td className="p-2">{contact['ชื่อ']}</td>
-                        <td className="p-2">{contact['เบอร์โทรศัพท์']}</td>
-                        <td className="p-2">{contact['อีเมล']}</td>
-                        <td className="p-2">{contact['Facebook']}</td>
+                      <tr key={index} className="border-b dark:border-gray-700">
+                        <td className="p-2 text-gray-900 dark:text-gray-100">{contact['ชื่อ']}</td>
+                        <td className="p-2 text-gray-900 dark:text-gray-100">{contact['เบอร์โทรศัพท์']}</td>
+                        <td className="p-2 text-gray-900 dark:text-gray-100">{contact['อีเมล']}</td>
+                        <td className="p-2 text-gray-900 dark:text-gray-100">{contact['Facebook']}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -330,7 +330,7 @@ export default function ImportContactsFromExcel({ onImportSuccess }: ImportConta
               </div>
 
               {previewData.length > 10 && (
-                <p className="text-sm text-gray-500">
+                <p className="text-sm text-gray-500 dark:text-gray-400">
                   แสดงเพียง 10 รายการแรก จากทั้งหมด {previewData.length} รายการ
                 </p>
               )}
@@ -360,8 +360,8 @@ export default function ImportContactsFromExcel({ onImportSuccess }: ImportConta
           {isImporting && (
             <div className="space-y-2">
               <div className="flex items-center justify-between text-sm">
-                <span>ความคืบหน้า</span>
-                <span>{progress}%</span>
+                <span className="dark:text-gray-200">ความคืบหน้า</span>
+                <span className="dark:text-gray-200">{progress}%</span>
               </div>
               <Progress value={progress} className="w-full" />
             </div>
@@ -379,7 +379,7 @@ export default function ImportContactsFromExcel({ onImportSuccess }: ImportConta
 
               {importResult.errors.length > 0 && (
                 <div className="space-y-2">
-                  <h4 className="font-semibold text-red-600">รายการที่เกิดข้อผิดพลาด:</h4>
+                  <h4 className="font-semibold text-red-600 dark:text-red-400">รายการที่เกิดข้อผิดพลาด:</h4>
                   <div className="max-h-40 overflow-auto space-y-1">
                     {importResult.errors.map((error, index) => (
                       <Alert key={index} variant="destructive">

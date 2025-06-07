@@ -251,20 +251,38 @@ export async function getProductWarehousePaginated(lastDoc: any = null, pageSize
   }
 }
 
+// Function to sanitize SKU for use as Firebase document ID
+function sanitizeSKUForDocId(sku: string): string {
+  // Replace characters that are not allowed in Firebase document IDs
+  // Forward slashes, backslashes, and other special characters
+  return sku.replace(/[\/\\]/g, '_').replace(/[^\w\-_.~]/g, '_');
+}
+
 export async function createProduct(productData: any) {
   try {
       const productsCollection = collection(db, "products");
-      const docRef = doc(productsCollection, productData.sku);
+      // Use sanitized SKU as document ID while keeping original SKU in the data
+      const sanitizedSKU = sanitizeSKUForDocId(productData.sku);
+      const docRef = doc(productsCollection, sanitizedSKU);
+      
       // Check for duplicate document ID
       const existingDoc = await getDoc(docRef);
       if (existingDoc.exists()) {
         throw new Error(`Product with SKU "${productData.sku}" already exists.`);
       }
+      
+      // Also check if a product with the same SKU already exists (in case of different sanitization)
+      const skuQuery = query(productsCollection, where("sku", "==", productData.sku));
+      const existingSKUDocs = await getDocs(skuQuery);
+      if (!existingSKUDocs.empty) {
+        throw new Error(`Product with SKU "${productData.sku}" already exists.`);
+      }
+      
       await setDoc(docRef, productData);
       return { id: docRef.id, ...productData };
   } catch (error) {
       console.error("Error adding product:", error);
-      throw new Error("ไม่สามารถเพิ่มสินค้าได้");
+      throw error; // Re-throw the original error instead of a generic one
   }
 }
 
@@ -930,7 +948,8 @@ export async function getProductWarehouse() {
         // Process each item in the transaction
         for (const item of transactionData.items) {
           // Find the product by SKU
-            const productDocRef = doc(productsCollection, item.sku);
+            const sanitizedSKU = sanitizeSKUForDocId(item.sku);
+            const productDocRef = doc(productsCollection, sanitizedSKU);
             const productSnapshot = await getDoc(productDocRef);
   
           if (!productSnapshot.exists()) {
@@ -1852,11 +1871,12 @@ export async function getProductFilterCategory(categoryId: string, lastDoc: any 
     return {
       data: querySnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() })),
       lastDoc: lastVisible,
-      totalCount
+      totalCount,
+      hasMore: lastVisible !== undefined && querySnapshot.docs.length === pageSize
     }
   } catch (error) {
     console.error("Error fetching filtered products by category:", error);
-    return { data: [], lastDoc: null, totalCount: 0 };
+    return { data: [], lastDoc: null, totalCount: 0, hasMore: false };
   }
 }
 
@@ -1986,7 +2006,8 @@ export async function getProductFiltered(filters: {
       return {
         data: result.data,
         lastDoc: result.lastDoc,
-        totalCount
+        totalCount,
+        hasMore: result.lastDoc !== null && result.data.length === pageSize
       }
     }
   } catch (error) {
