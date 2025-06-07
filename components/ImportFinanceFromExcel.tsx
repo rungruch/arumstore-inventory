@@ -376,15 +376,15 @@ export default function ImportFinanceFromExcel({ transactionType, onImportSucces
         <CardContent className="space-y-4">
           {!showPreview && !importResult && (
             <div className="space-y-4">
-              <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center">
-                <FileSpreadsheet className="mx-auto h-12 w-12 text-gray-400 mb-4" />
-                <p className="text-sm text-gray-600 mb-4">
+              <div className="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg p-6 text-center">
+                <FileSpreadsheet className="mx-auto h-12 w-12 text-gray-400 dark:text-gray-500 mb-4" />
+                <p className="text-sm text-gray-600 dark:text-gray-300 mb-4">
                   อัปโหลดไฟล์ Excel ที่มีรูปแบบคอลัมน์ดังนี้:
                 </p>
-                <div className="text-xs bg-gray-50 p-3 rounded mb-4 font-mono">
+                <div className="text-xs bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-300 p-3 rounded mb-4 font-mono">
                   วันที่, กระเป๋าเงิน, ประเภท, รายการ, จำนวนเงิน
                 </div>
-                <div className="text-xs text-gray-500 mb-4">
+                <div className="text-xs text-gray-500 dark:text-gray-400 mb-4">
                   * สถานะจะถูกตั้งเป็น "เสร็จสมบูรณ์" โดยอัตโนมัติ
                 </div>
                 <div className="flex flex-col sm:flex-row gap-3 items-center">
@@ -427,16 +427,16 @@ export default function ImportFinanceFromExcel({ transactionType, onImportSucces
                 </Button>
               </div>
               
-              <div className="border rounded-lg overflow-hidden">
+              <div className="border rounded-lg overflow-hidden dark:border-gray-700">
                 <div className="max-h-60 overflow-auto">
                   <table className="min-w-full text-sm">
-                    <thead className="bg-gray-50">
+                    <thead className="bg-gray-50 dark:bg-gray-800">
                       <tr>
-                        <th className="px-3 py-2 text-left">วันที่</th>
-                        <th className="px-3 py-2 text-left">กระเป๋าเงิน</th>
-                        <th className="px-3 py-2 text-left">ประเภท</th>
-                        <th className="px-3 py-2 text-left">รายการ</th>
-                        <th className="px-3 py-2 text-right">จำนวนเงิน</th>
+                        <th className="px-3 py-2 text-left text-gray-900 dark:text-gray-100">วันที่</th>
+                        <th className="px-3 py-2 text-left text-gray-900 dark:text-gray-100">กระเป๋าเงิน</th>
+                        <th className="px-3 py-2 text-left text-gray-900 dark:text-gray-100">ประเภท</th>
+                        <th className="px-3 py-2 text-left text-gray-900 dark:text-gray-100">รายการ</th>
+                        <th className="px-3 py-2 text-right text-gray-900 dark:text-gray-100">จำนวนเงิน</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -451,12 +451,12 @@ export default function ImportFinanceFromExcel({ transactionType, onImportSucces
                           : row['วันที่']?.toString() || '-';
                         
                         return (
-                          <tr key={index} className="border-t">
-                            <td className="px-3 py-2">{displayDate}</td>
-                            <td className="px-3 py-2">{row['กระเป๋าเงิน'] || '-'}</td>
-                            <td className="px-3 py-2">{row['ประเภท'] || '-'}</td>
-                            <td className="px-3 py-2">{row['รายการ'] || '-'}</td>
-                            <td className="px-3 py-2 text-right">
+                          <tr key={index} className="border-t dark:border-gray-700">
+                            <td className="px-3 py-2 text-gray-900 dark:text-gray-100">{displayDate}</td>
+                            <td className="px-3 py-2 text-gray-900 dark:text-gray-100">{row['กระเป๋าเงิน'] || '-'}</td>
+                            <td className="px-3 py-2 text-gray-900 dark:text-gray-100">{row['ประเภท'] || '-'}</td>
+                            <td className="px-3 py-2 text-gray-900 dark:text-gray-100">{row['รายการ'] || '-'}</td>
+                            <td className="px-3 py-2 text-right text-gray-900 dark:text-gray-100">
                               {typeof row['จำนวนเงิน'] === 'number' 
                                 ? `฿${row['จำนวนเงิน'].toLocaleString()}` 
                                 : row['จำนวนเงิน'] || '-'}
@@ -468,7 +468,7 @@ export default function ImportFinanceFromExcel({ transactionType, onImportSucces
                   </table>
                 </div>
                 {previewData.length > 10 && (
-                  <div className="p-3 bg-gray-50 text-sm text-gray-600 text-center">
+                  <div className="p-3 bg-gray-50 dark:bg-gray-800 text-sm text-gray-600 dark:text-gray-300 text-center">
                     แสดง 10 รายการแรก จากทั้งหมด {previewData.length} รายการ
                   </div>
                 )}
@@ -498,7 +498,7 @@ export default function ImportFinanceFromExcel({ transactionType, onImportSucces
 
           {isImporting && (
             <div className="space-y-2">
-              <div className="flex items-center justify-between text-sm">
+              <div className="flex items-center justify-between text-sm text-gray-900 dark:text-gray-100">
                 <span>ความคืบหน้า</span>
                 <span>{progress}%</span>
               </div>
@@ -518,7 +518,7 @@ export default function ImportFinanceFromExcel({ transactionType, onImportSucces
 
               {importResult.errors.length > 0 && (
                 <div className="space-y-2">
-                  <h4 className="font-semibold text-red-600">รายการที่เกิดข้อผิดพลาด:</h4>
+                  <h4 className="font-semibold text-red-600 dark:text-red-400">รายการที่เกิดข้อผิดพลาด:</h4>
                   <div className="max-h-40 overflow-auto space-y-1">
                     {importResult.errors.map((error, index) => (
                       <Alert key={index} variant="destructive">
