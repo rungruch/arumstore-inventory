@@ -1,6 +1,6 @@
 "use client";
-import React, { useState, useEffect, use } from 'react';
-import { getProductPaginated, getProductByName } from "@/app/firebase/firestore";
+import React, { useState, useEffect, useMemo } from 'react';
+import { getAllActiveProducts } from "@/app/firebase/firestore";
 import {VatType} from "@/app/firebase/enum";
 import { X, Plus, Search, ShoppingCart } from 'lucide-react';
 import Image from "next/image";
@@ -34,9 +34,6 @@ interface ProductSectionProps {
   initialTotalDiscount?: string;
   initialIsPercentDiscount?: boolean;
 }
-interface PaginatedResponse {
-    [key: string]: any;
-}
 
   const ProductSection: React.FC<ProductSectionProps> = ({ 
     onProductsChange, 
@@ -62,6 +59,76 @@ interface PaginatedResponse {
     initialIsPercentDiscount !== undefined ? initialIsPercentDiscount : false
   );
   const [calculatedTotalDiscount, setCalculatedTotalDiscount] = useState<number>(0);
+  
+  // Client-side search state
+  const [allProducts, setAllProducts] = useState<ProductData[]>([]);
+  const [isLoadingProducts, setIsLoadingProducts] = useState<boolean>(false);
+
+  // Load all products once for client-side search
+  useEffect(() => {
+    const loadAllProducts = async () => {
+      setIsLoadingProducts(true);
+      try {
+        const products = await getAllActiveProducts();
+        setAllProducts(products);
+      } catch (error) {
+        console.error("Error loading all products:", error);
+      } finally {
+        setIsLoadingProducts(false);
+      }
+    };
+    
+    loadAllProducts();
+  }, []);
+
+  // Memoized search function for better performance
+  const filteredProducts = useMemo(() => {
+    if (!searchTerm.trim()) {
+      return allProducts.slice(0, 20); // Show first 20 products when no search term
+    }
+    
+    const term = searchTerm.toLowerCase().trim();
+    
+    const filtered = allProducts.filter(product => {
+      const productName = (product.name || '').toLowerCase();
+      const productSku = (product.sku || '').toLowerCase();
+      const productDescription = (product.description || '').toLowerCase();
+      const productCategory = (product.category || '').toLowerCase();
+      
+      return productName.includes(term) || 
+             productSku.includes(term) ||
+             productDescription.includes(term) ||
+             productCategory.includes(term);
+    });
+
+    // Sort results by relevance
+    return filtered.sort((a, b) => {
+      const aName = (a.name || '').toLowerCase();
+      const bName = (b.name || '').toLowerCase();
+      
+      // Exact name matches first
+      if (aName === term && bName !== term) return -1;
+      if (bName === term && aName !== term) return 1;
+      
+      // Name starts with search term
+      if (aName.startsWith(term) && !bName.startsWith(term)) return -1;
+      if (bName.startsWith(term) && !aName.startsWith(term)) return 1;
+      
+      // SKU exact match
+      const aSku = (a.sku || '').toLowerCase();
+      const bSku = (b.sku || '').toLowerCase();
+      if (aSku === term && bSku !== term) return -1;
+      if (bSku === term && aSku !== term) return 1;
+      
+      // Alphabetical order for the rest
+      return aName.localeCompare(bName);
+    });
+  }, [allProducts, searchTerm]);
+
+  // Update search results whenever filtered products change
+  useEffect(() => {
+    setSearchResults(filteredProducts);
+  }, [filteredProducts]);
 
   useEffect(() => {
     // Calculate total amount whenever products change
@@ -189,16 +256,10 @@ if (numericValue < 0) {
     setProducts(updatedProducts);
   };
 
-  const openSearchModal = async (index: number): Promise<void> => {
-    try {
-      const { data }: PaginatedResponse = await getProductPaginated(null, 10, ProductStatus.ACTIVE);
-      setSearchResults(data);
-      setSelectedProductIndex(index);
-      setIsSearchModalOpen(true);
-      setSearchTerm('');
-    } catch (error) {
-      console.error("Error fetching products:", error);
-    }
+  const openSearchModal = (index: number): void => {
+    setSelectedProductIndex(index);
+    setIsSearchModalOpen(true);
+    setSearchTerm('');
   };
 
   const closeSearchModal = (): void => {
@@ -207,22 +268,9 @@ if (numericValue < 0) {
   };
 
   // Handle search functionality
-  const handleSearch = async (e: React.ChangeEvent<HTMLInputElement>): Promise<void> => {
+  const handleSearch = (e: React.ChangeEvent<HTMLInputElement>): void => {
     const search = e.target.value;
     setSearchTerm(search);
-
-    try {
-      if (search.trim() === "") {
-        const { data }: PaginatedResponse = await getProductPaginated(null, 10, ProductStatus.ACTIVE);
-        setSearchResults(data);
-      } else {
-        // Perform search and reset pagination
-        const filteredProduct: ProductData[] = await getProductByName(search, ProductStatus.ACTIVE);
-        setSearchResults(filteredProduct);
-      }
-    } catch (error) {
-      console.error("Error during search:", error);
-    }
   };
 
   const selectProduct = (product: ProductData): void => {

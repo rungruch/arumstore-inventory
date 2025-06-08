@@ -44,6 +44,38 @@ export async function getProducts() {
   }
 }
 
+// Optimized function to get all active products for client-side search
+export async function getAllActiveProducts() {
+  try {
+    const q = query(
+      collection(db, "products"),
+      where("status", "==", ProductStatus.ACTIVE)
+    );
+    
+    const querySnapshot = await getDocs(q);
+    return querySnapshot.docs.map(doc => {
+      const data = doc.data();
+      return {
+        id: doc.id,
+        sku: data.sku,
+        name: data.name,
+        description: data.description,
+        category: data.category,
+        price: data.price,
+        stocks: data.stocks || {},
+        pending_stock: data.pending_stock || {},
+        unit_type: data.unit_type,
+        sku_image: data.sku_image,
+        status: data.status,
+        updated_date: data.updated_date
+      };
+    });
+  } catch (error) {
+    console.error("Error fetching all active products:", error);
+    return [];
+  }
+}
+
 
 export async function getProductCategoryCount(): Promise<ProductCategoryCount> {
       // Get all products to count by category

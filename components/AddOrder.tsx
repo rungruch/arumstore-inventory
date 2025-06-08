@@ -233,7 +233,7 @@ export default function AddSellOrderForm({
       }
       try {
         const contact = {
-          name: orderState.client_name,
+          name: orderState.client_name || "",
           client_id: "",
           tax_reference: {
             tax_id: orderState.tax_id || "",
@@ -342,14 +342,15 @@ export default function AddSellOrderForm({
   const handleContactSelect = (contact : any) => {
     setOrderState(prev => ({
       ...prev,
-      client_name: contact.name,
-      client_id: contact.client_id,
-      client_tel: contact.contact_info.phone,
-      client_email: contact.contact_info.email,
-      client_address: contact.address,
-      tax_id: contact.tax_reference.tax_id,
-      branch_name: contact.tax_reference.branch_name,
-      branch_id: contact.tax_reference.branch_number
+      client_name: contact.name || "",
+      client_id: contact.client_id || "",
+      client_tel: contact.contact_info?.phone || "",
+      client_email: contact.contact_info?.email || "",
+      client_address: contact.address || "",
+      tax_id: contact.tax_reference?.tax_id || "",
+      branch_name: contact.tax_reference?.branch_name || "",
+      branch_id: contact.tax_reference?.branch_number || "",
+      shipping_address: contact.address || ""
     }));
     setShowSuggestions(false);
     setisCreateContactDisabled(true);
@@ -863,7 +864,7 @@ export default function AddSellOrderForm({
                 <label className="absolute -top-2 left-2 text-xs bg-white dark:bg-zinc-800 px-1 text-gray-500 dark:text-gray-400">ที่อยู่จัดส่ง</label>
                 <textarea
                   name="shipping_address"
-                  value={orderState.shipping_address || ''}
+                  value={orderState.shipping_address}
                   onChange={handleChange}
                   rows={3}
                   className="w-full border p-2 pt-1 rounded-md text-sm dark:border-gray-700 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all resize-none"

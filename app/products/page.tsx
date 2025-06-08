@@ -1,7 +1,7 @@
 "use client";
 
-import { getProductPaginated, getTotalProductCount, getProductByName, deleteProductById } from "@/app/firebase/firestore";
-import { useState, useEffect } from "react";
+import { getAllActiveProducts, deleteProductById } from "@/app/firebase/firestore";
+import { useState, useEffect, useMemo } from "react";
 import FlexTable from "@/components/FlexTable";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import AddProductPopup from "@/components/AddProduct";
@@ -26,12 +26,10 @@ interface ModalState {
 
 export default function ProductPage() {
   const [search, setSearch] = useState(""); // Search input state
-  const [data, setDatas] = useState<any>([]); // Current categories
+  const [allProducts, setAllProducts] = useState<any[]>([]); // All products for client-side search
   const [showPopup, setShowPopup] = useState(false); // Add popup visibility
   const [showImportForm, setShowImportForm] = useState(false); // Import form visibility
-  const [lastDoc, setLastDoc] = useState<any | null>(null); // Last document for pagination
   const [currentPage, setCurrentPage] = useState(1); // Current page number
-  const [totalData, setTotalData] = useState(0); // Total number of categories
   const [loading, setLoading] = useState(false); // Loading state
   const [pageSize, setPageSize] = useState(10); // Default page size is 10
   const [trigger, setTrigger] = useState(false);
@@ -50,6 +48,61 @@ export default function ProductPage() {
       sku: ""
     });
 
+  // Memoized search and pagination logic
+  const filteredProducts = useMemo(() => {
+    if (!search.trim()) {
+      return allProducts; // Return all products when no search term
+    }
+    
+    const term = search.toLowerCase().trim();
+    
+    const filtered = allProducts.filter(product => {
+      const productName = (product.name || '').toLowerCase();
+      const productSku = (product.sku || '').toLowerCase();
+      const productDescription = (product.description || '').toLowerCase();
+      const productCategory = (product.category || '').toLowerCase();
+      
+      return productName.includes(term) ||
+             productSku.includes(term) ||
+             productDescription.includes(term) ||
+             productCategory.includes(term);
+    });
+
+    // Sort results by relevance
+    return filtered.sort((a, b) => {
+      const aName = (a.name || '').toLowerCase();
+      const bName = (b.name || '').toLowerCase();
+      
+      // Exact name matches first
+      if (aName === term && bName !== term) return -1;
+      if (bName === term && aName !== term) return 1;
+      
+      // Name starts with search term
+      if (aName.startsWith(term) && !bName.startsWith(term)) return -1;
+      if (bName.startsWith(term) && !aName.startsWith(term)) return 1;
+      
+      // SKU exact match
+      const aSku = (a.sku || '').toLowerCase();
+      const bSku = (b.sku || '').toLowerCase();
+      if (aSku === term && bSku !== term) return -1;
+      if (bSku === term && aSku !== term) return 1;
+      
+      // Alphabetical order for the rest
+      return aName.localeCompare(bName);
+    });
+  }, [allProducts, search]);
+
+  // Paginated data for display
+  const paginatedData = useMemo(() => {
+    const startIndex = (currentPage - 1) * pageSize;
+    const endIndex = startIndex + pageSize;
+    return filteredProducts.slice(startIndex, endIndex);
+  }, [filteredProducts, currentPage, pageSize]);
+
+  // Total data count for pagination
+  const totalData = filteredProducts.length;
+  const totalPages = Math.ceil(totalData / pageSize);
+
 
   // Track employee activity on products page
   useUserActivity({
@@ -58,112 +111,52 @@ export default function ProductPage() {
     trackOnKeyboard: true, // Track product data entry
   });
 
-  // Fetch initial data on component mount
+  // Load all products once for client-side search
   useEffect(() => {
-    const fetchData = async () => {
+    const loadAllProducts = async () => {
+      setLoading(true);
       try {
-
-        setLoading(true);
-        const totalCount = await getTotalProductCount();
-        setTotalData(totalCount); // Update total categories
-        const { data, lastDoc } = await getProductPaginated(null, pageSize, ProductStatus.ACTIVE);
-        // Ensure categories and lastDoc are correctly set
-        if (data && lastDoc !== undefined) {
-          setDatas(data);
-          setLastDoc(lastDoc);
-        } else {
-          console.error("Invalid data returned from getProductPaginated");
-        }
-        setShowPopup(false);
+        const products = await getAllActiveProducts();
+        setAllProducts(products);
       } catch (error) {
-        console.error("Error fetching products:", error);
+        console.error("Error loading all products:", error);
       } finally {
         setLoading(false);
       }
     };
+    
+    loadAllProducts();
+  }, [trigger]); // Reload when trigger changes (after add/delete/import)
 
-    fetchData();
-  }, [pageSize, trigger]);
+  // Reset to first page when search changes
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search]);
 
   // Handle page size change
-  const handlePageSizeChange = async (event: React.ChangeEvent<HTMLSelectElement>) => {
+  const handlePageSizeChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
     const newSize = Number(event.target.value);
     setPageSize(newSize);
-    setCurrentPage(1);
-    setLastDoc(null);
-
-    try {
-      setLoading(true);
-      const totalCount = await getTotalProductCount();
-      setTotalData(totalCount);
-      const { data, lastDoc } = await getProductPaginated(null, newSize, ProductStatus.ACTIVE);
-      setDatas(data);
-      setLastDoc(lastDoc);
-    } catch (error) {
-      console.error("Error fetching data:", error);
-    } finally {
-      setLoading(false);
-    }
+    setCurrentPage(1); // Reset to first page
   };
 
-  // Handle search functionality
-  const handleSearch = async () => {
-    try {
-      setLoading(true);
-      if (search.trim() === "") {
-        // Reset to paginated behavior when search is cleared
-        setCurrentPage(1);
-        setLastDoc(null);
-        const totalCount = await getTotalProductCount(); // Recalculate total categories
-        setTotalData(totalCount);
-        const { data, lastDoc } = await getProductPaginated(null, pageSize, ProductStatus.ACTIVE);
-        setDatas(data);
-        setLastDoc(lastDoc);
-      } else {
-        // Perform search and reset pagination
-        const filteredCategories = await getProductByName(search, ProductStatus.ACTIVE);
-        setDatas(filteredCategories);
-        setCurrentPage(1);
-        setTotalData(filteredCategories.length); // Set total to match filtered results
-        setLastDoc(null); // Clear lastDoc as search bypasses pagination
-      }
-    } catch (error) {
-      console.error("Error during search:", error);
-    } finally {
-      setLoading(false);
-    }
+  // Handle search functionality (now just updates search term)
+  const handleSearch = () => {
+    // Search happens automatically via useMemo, no API calls needed
+    setCurrentPage(1); // Reset to first page when searching
   };
 
   // Handle next page navigation
-  const handleNextPage = async () => {
-    if (!lastDoc || currentPage === Math.ceil(totalData / pageSize)) return; // Prevent invalid navigation
-    try {
-      setLoading(true);
-      const { data: nextData, lastDoc: newLastDoc } = await getProductPaginated(lastDoc, pageSize, ProductStatus.ACTIVE);
-
-      setDatas(nextData); // Update categories to the next page
-      setLastDoc(newLastDoc); // Update lastDoc
-      setCurrentPage(currentPage + 1); // Increment page
-    } catch (error) {
-      console.error("Error fetching next page:", error);
-    } finally {
-      setLoading(false);
+  const handleNextPage = () => {
+    if (currentPage < totalPages) {
+      setCurrentPage(currentPage + 1);
     }
   };
 
   // Handle previous page navigation
-  const handlePrevPage = async () => {
-    if (currentPage <= 1) return; // Prevent invalid navigation
-    try {
-      setLoading(true);
-      setCurrentPage(currentPage - 1); // Decrement page
-      const { data, lastDoc } = await getProductPaginated(null, pageSize, ProductStatus.ACTIVE); // Re-fetch for the page
-      setDatas(data);
-      setLastDoc(lastDoc);
-    } catch (error) {
-      console.error("Error fetching previous page:", error);
-    } finally {
-      setLoading(false);
+  const handlePrevPage = () => {
+    if (currentPage > 1) {
+      setCurrentPage(currentPage - 1);
     }
   };
 
@@ -176,9 +169,6 @@ export default function ProductPage() {
     setShowImportForm(false);
     setTrigger(!trigger); // Refresh the product list
   };
-
-  // Calculate total pages
-  const totalPages = Math.ceil(totalData / pageSize);
 
   const closeModal = (): void => {
     setModalState(prev => ({
@@ -273,7 +263,7 @@ export default function ProductPage() {
           )}
           <div className="bg-white dark:bg-zinc-800 rounded-lg shadow-lg overflow-hidden">
             <FlexTable
-              datas={data}
+              datas={paginatedData}
             customHeader={
               <tr className="text-left h-[9vh] bg-gray-50 dark:bg-zinc-700">
                 <th className="p-3 w-[5%] text-center font-semibold text-gray-900 dark:text-gray-100">#</th>
@@ -556,8 +546,8 @@ export default function ProductPage() {
         <div className="flex items-center space-x-3">
           <button
             onClick={handlePrevPage}
-            disabled={currentPage === 1 || search.trim() !== ""}
-            className={`px-4 py-2 rounded-lg transition-all duration-200 flex items-center justify-center min-w-[40px] ${currentPage === 1 || search.trim() !== ""
+            disabled={currentPage === 1}
+            className={`px-4 py-2 rounded-lg transition-all duration-200 flex items-center justify-center min-w-[40px] ${currentPage === 1
               ? "bg-gray-100 dark:bg-zinc-700 text-gray-400 dark:text-zinc-500 cursor-not-allowed"
               : "bg-slate-700 dark:bg-slate-600 text-white hover:bg-slate-800 dark:hover:bg-slate-700 shadow-md hover:shadow-lg transform hover:scale-105"
               }`}
@@ -569,8 +559,8 @@ export default function ProductPage() {
           </div>
           <button
             onClick={handleNextPage}
-            disabled={currentPage === totalPages || !lastDoc || search.trim() !== ""}
-            className={`px-4 py-2 rounded-lg transition-all duration-200 flex items-center justify-center min-w-[40px] ${currentPage === totalPages || !lastDoc || search.trim() !== ""
+            disabled={currentPage === totalPages}
+            className={`px-4 py-2 rounded-lg transition-all duration-200 flex items-center justify-center min-w-[40px] ${currentPage === totalPages
               ? "bg-gray-100 dark:bg-zinc-700 text-gray-400 dark:text-zinc-500 cursor-not-allowed"
               : "bg-slate-700 dark:bg-slate-600 text-white hover:bg-slate-800 dark:hover:bg-slate-700 shadow-md hover:shadow-lg transform hover:scale-105"
               }`}
