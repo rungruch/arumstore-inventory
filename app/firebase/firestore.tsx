@@ -980,8 +980,8 @@ export async function getProductWarehouse() {
         // Process each item in the transaction
         for (const item of transactionData.items) {
           // Find the product by SKU
-            const sanitizedSKU = sanitizeSKUForDocId(item.sku);
-            const productDocRef = doc(productsCollection, sanitizedSKU);
+            // const sanitizedSKU = sanitizeSKUForDocId(item.sku);
+            const productDocRef = doc(productsCollection, item.sku);
             const productSnapshot = await getDoc(productDocRef);
   
           if (!productSnapshot.exists()) {
