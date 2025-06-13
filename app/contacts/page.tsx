@@ -381,7 +381,7 @@ export default function ContactsPage() {
                 <tr className="text-left h-[9vh] bg-gray-50 dark:bg-zinc-700">
                   <th className="p-4 w-[50px] text-center font-semibold text-gray-700 dark:text-gray-300">#</th>
                   <th className="p-4 w-[150px] whitespace-nowrap font-semibold text-gray-700 dark:text-gray-300">รหัส</th>
-                  <th className="p-4 w-[150px] whitespace-nowrap font-semibold text-gray-700 dark:text-gray-300">ชื่อผู้ติดต่อ</th>
+                  <th className="p-4 w-[350px] whitespace-nowrap font-semibold text-gray-700 dark:text-gray-300">ชื่อผู้ติดต่อ</th>
                   <th className="p-4 w-[150px] whitespace-nowrap font-semibold text-gray-700 dark:text-gray-300">เบอร์โทรศัพท์</th>
                   <th className="p-4 w-[120px] whitespace-nowrap font-semibold text-gray-700 dark:text-gray-300">อีเมล</th>
                   <th className="p-4 w-[180px] whitespace-nowrap font-semibold text-gray-700 dark:text-gray-300">อัพเดทล่าสุด</th>
@@ -392,7 +392,7 @@ export default function ContactsPage() {
               <tr key={contact.id} className="border-b border-gray-200 dark:border-gray-700 transition-all duration-300 ease-in-out hover:bg-gray-50 dark:hover:bg-gray-800 hover:shadow-sm group">
                 <td className="p-4 w-[50px] text-center text-gray-700 dark:text-gray-300 font-medium">{index + 1 + (currentPage - 1) * pageSize}</td>
                 <td className="p-4 w-[150px] whitespace-nowrap overflow-hidden text-ellipsis text-gray-800 dark:text-gray-200 font-mono text-sm">{contact.client_id}</td>
-                <td className="p-4 w-[150px] whitespace-nowrap overflow-hidden text-ellipsis max-w-[150px]" title={contact.name}>
+                <td className="p-4 w-[350px] whitespace-nowrap overflow-hidden text-ellipsis max-w-[350px]" title={contact.name}>
                   <Link
                   href={`/contacts/${contact.client_id}`}
                   className="text-slate-600 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-300 hover:underline font-medium transition-colors duration-200"

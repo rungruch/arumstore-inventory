@@ -6,7 +6,7 @@
 import React, { JSX, useEffect, useState, useRef } from 'react';
 import { useSearchParams } from "next/navigation";
 import { getSellTransactionByTransactionId, getCompanyDetails } from "@/app/firebase/firestore";
-import ReceiptDocument from "@/components/template/TaxInvoiceDocument";
+import ReceiptDocument from "@/components/template/DeliveryNoteDocument";
 import { pdf } from '@react-pdf/renderer';
 import { bahttext } from "bahttext";
 import {Item, DocumentData, TransactionItem, TransactionData} from '@/components/interface';

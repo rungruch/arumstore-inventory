@@ -87,17 +87,17 @@ const styles = StyleSheet.create({
   tableCol1: { width: '5%', textAlign: 'center', borderRight: '1px solid #e0e0e0' },
   tableCol2: { width: '10%', textAlign: 'center', borderRight: '1px solid #e0e0e0' },
   tableCol3: { width: '15%', borderRight: '1px solid #e0e0e0'},
-  tableCol4: { width: '25%', borderRight: '1px solid #e0e0e0' },
-  tableCol5: { width: '15%', textAlign: 'center',  borderRight: '1px solid #e0e0e0' },
-  tableCol6: { width: '15%', textAlign: 'right', borderRight: '1px solid #e0e0e0' },
-  tableCol7: { width: '15%', textAlign: 'right' },
+  tableCol4: { width: '25%', borderRight: '1px solid #e0e0e0'},
+  tableCol5: { width: '15%', textAlign: 'center',  borderRight: '1px solid #e0e0e0'},
+  tableCol6: { width: '15%', textAlign: 'right', borderRight: '1px solid #e0e0e0'},
+  tableCol7: { width: '15%', textAlign: 'right'},
   tableCol1_data: { width: '5%', textAlign: 'center', borderRight: '1px solid #e0e0e0' },
   tableCol2_data: { width: '10%', textAlign: 'center', borderRight: '1px solid #e0e0e0', padding: 2, display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  tableCol3_data: { width: '15%', textAlign: 'center', borderRight: '1px solid #e0e0e0',},
-  tableCol4_data: { width: '25%', borderRight: '1px solid #e0e0e0'},
-  tableCol5_data: { width: '15%', textAlign: 'center',  borderRight: '1px solid #e0e0e0'},
-  tableCol6_data: { width: '15%', textAlign: 'right', borderRight: '1px solid #e0e0e0'},
-  tableCol7_data: { width: '15%', textAlign: 'right' },
+  tableCol3_data: { width: '15%', textAlign: 'center', borderRight: '1px solid #e0e0e0', wordWrap: 'break-all', fontSize: 8 },
+  tableCol4_data: { width: '25%', borderRight: '1px solid #e0e0e0', wordWrap: 'break-all', fontSize: 9 },
+  tableCol5_data: { width: '15%', textAlign: 'center',  borderRight: '1px solid #e0e0e0', wordWrap: 'break-all'},
+  tableCol6_data: { width: '15%', textAlign: 'right', borderRight: '1px solid #e0e0e0', wordWrap: 'break-all'},
+  tableCol7_data: { width: '15%', textAlign: 'right', wordWrap: 'break-all'},
   totalItemsRow: {
     flexDirection: 'row',
     padding: 5,
@@ -177,10 +177,25 @@ const styles = StyleSheet.create({
   }
 });
 
+// Helper function to chunk items into groups of 6
+const chunkItems = (items: any[], size: number) => {
+  const chunks = [];
+  for (let i = 0; i < items.length; i += size) {
+    chunks.push(items.slice(i, i + size));
+  }
+  return chunks;
+};
+
 // Create Document Component
-const QuotationDocument = ({ data }: { data: any }) => (
-  <Document>
-    <Page size="A4" style={styles.page}>
+const QuotationDocument = ({ data }: { data: any }) => {
+  const itemsPerPage = 6;
+  const itemChunks = chunkItems(data.items, itemsPerPage);
+  const totalPages = itemChunks.length;
+
+  return (
+    <Document>
+      {itemChunks.map((chunk, pageIndex) => (
+        <Page key={pageIndex} size="A4" style={styles.page}>
       {/* Header */}
       <View style={styles.header}>
         <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
@@ -289,9 +304,9 @@ const QuotationDocument = ({ data }: { data: any }) => (
           )}
         </View>
 
-        {data.items.map((item : any, index : any) => (
+        {chunk.map((item : any, index : any) => (
           <View key={index} style={styles.tableRow}>
-            <Text style={styles.tableCol1}>{index + 1}</Text>
+            <Text style={styles.tableCol1}>{pageIndex * itemsPerPage + index + 1}</Text>
             <View style={styles.tableCol2_data}>
               <View style={styles.imageContainer}>
                 {item.imageUrl ? (
@@ -321,136 +336,144 @@ const QuotationDocument = ({ data }: { data: any }) => (
             )}
           </View>
         ))}
-
-      {(data.orderInfo.showPriceSummary === true) && (
-        <View style={styles.totalItemsRow}>
-        {(data.paymentSummary.paymentSummaryEnabled === false) && (
-          <Text style={{ width: '70%', textAlign: 'left', borderRight: '1px solid #e0e0e0'}}>  ชำระเงินด้วย {data.orderInfo.paymentMethod}</Text>
-        )}
-        {(data.paymentSummary.paymentSummaryEnabled === true) && (
-          <Text style={{ width: '65%', textAlign: 'left', borderRight: '1px solid #e0e0e0'}}></Text>
-        )}
-          <Text style={{ width: '18%', textAlign: 'right'}}>รวม</Text>
-          <Text style={{ width: '17%', textAlign: 'right'}}>{data.totals.rawTotal.toLocaleString()} บาท</Text>
-        </View>
-        )}
       </View>
 
-      {/* Totals Section */}
-      {(data.orderInfo.showPriceSummary === true) && (
-      <View style={styles.totalsSection}>
-        <View style={styles.emptySpace}>
-        <Text style={{ fontStyle: 'italic', fontSize: 12, marginTop: 5 }}>
-            จำนวนเงินรวมทั้งสิ้น
-          </Text>
-          <Text style={{ fontStyle: 'italic', fontSize: 12, marginTop: 5 }}>
-            ({data.totals.thaiTotal_amount})
-          </Text>
-          <Text style={{ fontWeight: 'bold',fontSize: 12, marginTop: 5 }}>
-            หมายเหตุ: {data.orderInfo.documentNote}
-          </Text>
-          {(data.orderInfo.showQuotationSection === true) && (
-          <Text style={{ fontWeight: 'bold',fontSize: 12, marginTop: 5 }}>
-            {`เงื่อนไข: ${data.orderInfo.quotationCondition}\nการจัดส่ง: ${data.orderInfo.quotationShippingCondition}`}
-          </Text>
+      {/* Show totals and other sections only on the last page */}
+      {pageIndex === totalPages - 1 && (
+        <>
+          {/* Total Items Row */}
+          {(data.orderInfo.showPriceSummary === true) && (
+            <View style={styles.totalItemsRow}>
+            {(data.paymentSummary.paymentSummaryEnabled === false) && (
+              <Text style={{ width: '70%', textAlign: 'left', borderRight: '1px solid #e0e0e0'}}>  ชำระเงินด้วย {data.orderInfo.paymentMethod}</Text>
+            )}
+            {(data.paymentSummary.paymentSummaryEnabled === true) && (
+              <Text style={{ width: '65%', textAlign: 'left', borderRight: '1px solid #e0e0e0'}}></Text>
+            )}
+              <Text style={{ width: '18%', textAlign: 'right'}}>รวม</Text>
+              <Text style={{ width: '17%', textAlign: 'right'}}>{data.totals.rawTotal.toLocaleString()} บาท</Text>
+            </View>
           )}
-          {(data.orderInfo.showStoretransferPaymentInfo === true) && (
-          <Text style={{ fontStyle: 'italic', fontWeight: 'bold', fontSize: 12, marginTop: 5 }}>
-            สามารถชำระเงินได้ที่: {data.storeInfo.transferPaymentInfo}
-          </Text>
-          )}
-        </View>
 
-        <View style={styles.totalsTable}>
-          <View style={styles.totalsRow}>
-            <Text style={styles.totalsLabel}>ส่วนลด</Text>
-            <Text style={styles.totalsValue}>{data.totals.discount.toLocaleString()}</Text>
-          </View>
-          <View style={styles.totalsRow}>
-            <Text style={styles.totalsLabel}>ราคารวมทั้งสิ้น</Text>
-            <Text style={styles.totalsValue}>{data.totals.total_amount_no_vat.toLocaleString()}</Text>
-          </View>
-          <View style={styles.totalsRow}>
-            <Text style={styles.totalsLabel}>จำนวนภาษีมูลค่าเพิ่ม 7%</Text>
-            <Text style={styles.totalsValue}>{data.totals.total_vat.toLocaleString()}</Text>
-          </View>
-          <View style={styles.totalsRow}>
-            <Text style={styles.totalsLabel}>ค่าส่ง</Text>
-            <Text style={styles.totalsValue}>{data.totals.shipping_cost.toLocaleString()}</Text>
-          </View>
-          <View style={styles.grandTotalRow}>
-            <Text style={styles.totalsLabel}>จำนวนเงินรวมทั้งสิ้น</Text>
-            <Text style={styles.totalsValue}>{data.totals.total_amount.toLocaleString()}</Text>
-          </View>
-        </View>
-      </View>
-      )}
+          {/* Totals Section */}
+          {(data.orderInfo.showPriceSummary === true) && (
+          <View style={styles.totalsSection}>
+            <View style={styles.emptySpace}>
+            <Text style={{ fontStyle: 'italic', fontSize: 12, marginTop: 5 }}>
+                จำนวนเงินรวมทั้งสิ้น
+              </Text>
+              <Text style={{ fontStyle: 'italic', fontSize: 12, marginTop: 5 }}>
+                ({data.totals.thaiTotal_amount})
+              </Text>
+              <Text style={{ fontWeight: 'bold',fontSize: 12, marginTop: 5 }}>
+                หมายเหตุ: {data.orderInfo.documentNote}
+              </Text>
+              {(data.orderInfo.showQuotationSection === true) && (
+              <Text style={{ fontWeight: 'bold',fontSize: 12, marginTop: 5 }}>
+                {`เงื่อนไข: ${data.orderInfo.quotationCondition}\nการจัดส่ง: ${data.orderInfo.quotationShippingCondition}`}
+              </Text>
+              )}
+              {(data.orderInfo.showStoretransferPaymentInfo === true) && (
+              <Text style={{ fontStyle: 'italic', fontWeight: 'bold', fontSize: 12, marginTop: 5 }}>
+                สามารถชำระเงินได้ที่: {data.storeInfo.transferPaymentInfo}
+              </Text>
+              )}
+            </View>
 
-      {/* Payment Section */}
-      {(data.paymentSummary.paymentSummaryEnabled === true) && (
-              <View style={styles.paymentSection}>
-              <Text style={styles.paymentTitle}>การชำระเงิน</Text>
-              <View style={styles.paymentRow}>
-                <Text>วันที่ชำระ : {data.paymentSummary.paymentDate}</Text>
+            <View style={styles.totalsTable}>
+              <View style={styles.totalsRow}>
+                <Text style={styles.totalsLabel}>ส่วนลด</Text>
+                <Text style={styles.totalsValue}>{data.totals.discount.toLocaleString()}</Text>
               </View>
-              <View style={styles.paymentRow}>
-                <Text>1. {data.orderInfo.paymentMethod}</Text>
-                <Text style={{ marginLeft: 'auto' }}>{data.paymentSummary.paymentReference}</Text>
+              <View style={styles.totalsRow}>
+                <Text style={styles.totalsLabel}>ราคารวมทั้งสิ้น</Text>
+                <Text style={styles.totalsValue}>{data.totals.total_amount_no_vat.toLocaleString()}</Text>
               </View>
-              <View style={styles.paymentTotal}>
-                <Text style={{ width: '80%', textAlign: 'right' }}>ยอดชำระ :</Text>
-                <Text style={{ width: '20%', textAlign: 'right' }}>{data.paymentSummary.paymentAmount} บาท</Text>
+              <View style={styles.totalsRow}>
+                <Text style={styles.totalsLabel}>จำนวนภาษีมูลค่าเพิ่ม 7%</Text>
+                <Text style={styles.totalsValue}>{data.totals.total_vat.toLocaleString()}</Text>
+              </View>
+              <View style={styles.totalsRow}>
+                <Text style={styles.totalsLabel}>ค่าส่ง</Text>
+                <Text style={styles.totalsValue}>{data.totals.shipping_cost.toLocaleString()}</Text>
+              </View>
+              <View style={styles.grandTotalRow}>
+                <Text style={styles.totalsLabel}>จำนวนเงินรวมทั้งสิ้น</Text>
+                <Text style={styles.totalsValue}>{data.totals.total_amount.toLocaleString()}</Text>
               </View>
             </View>
-      )}
+          </View>
+          )}
 
-      {/* Signature Section */}
-      <View style={[styles.signatureSection]}>
-      {(data.orderInfo.buyerSignatureEnabled === true) && (
-          <View style={styles.signature}>
-            <Text style={styles.signatureLine}></Text>
-            <Text>ผู้ซื้อ</Text>
-            <Text style={{ marginTop: 0 }}>วันที่ ..............................................</Text>
+          {/* Payment Section */}
+          {(data.paymentSummary.paymentSummaryEnabled === true) && (
+                  <View style={styles.paymentSection}>
+                  <Text style={styles.paymentTitle}>การชำระเงิน</Text>
+                  <View style={styles.paymentRow}>
+                    <Text>วันที่ชำระ : {data.paymentSummary.paymentDate}</Text>
+                  </View>
+                  <View style={styles.paymentRow}>
+                    <Text>1. {data.orderInfo.paymentMethod}</Text>
+                    <Text style={{ marginLeft: 'auto' }}>{data.paymentSummary.paymentReference}</Text>
+                  </View>
+                  <View style={styles.paymentTotal}>
+                    <Text style={{ width: '80%', textAlign: 'right' }}>ยอดชำระ :</Text>
+                    <Text style={{ width: '20%', textAlign: 'right' }}>{data.paymentSummary.paymentAmount} บาท</Text>
+                  </View>
+                </View>
+          )}
+
+          {/* Signature Section */}
+          <View style={[styles.signatureSection]}>
+          {(data.orderInfo.buyerSignatureEnabled === true) && (
+              <View style={styles.signature}>
+                <Text style={styles.signatureLine}></Text>
+                <Text>ผู้ซื้อ</Text>
+                <Text style={{ marginTop: 0 }}>วันที่ ..............................................</Text>
+              </View>
+            )}
+           {(data.orderInfo.sellerSignatureEnabled === true) && (
+              <View style={styles.signature}>
+                <Text style={styles.signatureLine}></Text>
+                <Text>ผู้ขาย</Text>
+                <Text style={{ marginTop: 0 }}>วันที่ ..............................................</Text>
+              </View>
+            )}
+            {(data.orderInfo.receiverSignatureEnabled === true) && (
+              <View style={styles.signature}>
+                <Text style={styles.signatureLine}></Text>
+                <Text>ผู้รับสินค้า</Text>
+                <Text style={{ marginTop: 0 }}>วันที่ ..............................................</Text>
+              </View>
+            )}
+            {(data.orderInfo.senderSignatureEnabled === true) && (
+              <View style={styles.signature}>
+                <Text style={styles.signatureLine}></Text>
+                <Text>ผู้ส่งสินค้า</Text>
+                <Text style={{ marginTop: 0 }}>วันที่ ..............................................</Text>
+              </View>
+            )}
+            {(data.orderInfo.receiverMoneySignatureEnabled === true) && (
+              <View style={styles.signature}>
+                <Text style={styles.signatureLine}></Text>
+                <Text>ผู้รับเงิน</Text>
+                <Text style={{ marginTop: 0 }}>วันที่ ..............................................</Text>
+              </View>
+            )}
+            {(data.orderInfo.approverSignatureEnabled === true) && (
+              <View style={styles.signature}>
+                <Text style={styles.signatureLine}></Text>
+                <Text>ผู้อนุมัติ</Text>
+                <Text style={{ marginTop: 0 }}>วันที่ ..............................................</Text>
+              </View>
+            )}
           </View>
-        )}
-       {(data.orderInfo.sellerSignatureEnabled === true) && (
-          <View style={styles.signature}>
-            <Text style={styles.signatureLine}></Text>
-            <Text>ผู้ขาย</Text>
-            <Text style={{ marginTop: 0 }}>วันที่ ..............................................</Text>
-          </View>
-        )}
-        {(data.orderInfo.receiverSignatureEnabled === true) && (
-          <View style={styles.signature}>
-            <Text style={styles.signatureLine}></Text>
-            <Text>ผู้รับสินค้า</Text>
-            <Text style={{ marginTop: 0 }}>วันที่ ..............................................</Text>
-          </View>
-        )}
-        {(data.orderInfo.senderSignatureEnabled === true) && (
-          <View style={styles.signature}>
-            <Text style={styles.signatureLine}></Text>
-            <Text>ผู้ส่งสินค้า</Text>
-            <Text style={{ marginTop: 0 }}>วันที่ ..............................................</Text>
-          </View>
-        )}
-        {(data.orderInfo.receiverMoneySignatureEnabled === true) && (
-          <View style={styles.signature}>
-            <Text style={styles.signatureLine}></Text>
-            <Text>ผู้รับเงิน</Text>
-            <Text style={{ marginTop: 0 }}>วันที่ ..............................................</Text>
-          </View>
-        )}
-        {(data.orderInfo.approverSignatureEnabled === true) && (
-          <View style={styles.signature}>
-            <Text style={styles.signatureLine}></Text>
-            <Text>ผู้อนุมัติ</Text>
-            <Text style={{ marginTop: 0 }}>วันที่ ..............................................</Text>
-          </View>
-        )}
-      </View>
+        </>
+      )}
     </Page>
-  </Document>
-);
+      ))}
+    </Document>
+  );
+};
 
 export default QuotationDocument;
