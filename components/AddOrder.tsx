@@ -168,7 +168,8 @@ export default function AddSellOrderForm({
       { id: '', product_code: '', product_name: '', quantity: 0, price: 0, discount: 0, total: 0, unit_type: 'ชิ้น' }  
     ]);
     
-  const [allDiscountAmount, setAllDiscountAmount] = useState<string>('0');
+  const [allDiscountAmount, setAllDiscountAmount] = useState<number>(0);
+  const [isDiscountPercent, setIsDiscountPercent] = useState<boolean>(true);
 
   useEffect(() => {
     const fetchData = async (): Promise<void> => {
@@ -196,7 +197,8 @@ export default function AddSellOrderForm({
         }));
         let transformedItemData = await transformItemData(transactionData.items);
         setProducts(transformedItemData)
-        setAllDiscountAmount(transactionData.total_discount || '0');
+        setAllDiscountAmount(Number(transactionData.total_discount) || 0);
+        setIsDiscountPercent(false); // Always load as fixed amount since we store fixed amounts
       }
 
       await generateSKU();
@@ -374,12 +376,13 @@ export default function AddSellOrderForm({
     }));
   }
 
-  const handleProductsChange = (products: OrderItem[], totalAmount: number, totalAmountNoVat: number, vatAmount: number, totalDiscount: number = 0): void => {
+  const handleProductsChange = (products: OrderItem[], totalAmount: number, totalAmountNoVat: number, vatAmount: number, totalDiscount: number = 0, isPercentDiscount: boolean = false): void => {
     setOrderItems(products);
     setTotalOrderAmount(totalAmount);
     setTotalOrderAmountNoVat(totalAmountNoVat);
     setTotalVatAmount(vatAmount);
     setTotalDiscountAmount(totalDiscount);
+    setIsDiscountPercent(isPercentDiscount);
   };
 
   const handleSave = async (): Promise<void> => {
@@ -791,6 +794,7 @@ export default function AddSellOrderForm({
             products={products}
             setProducts={setProducts}
             initialTotalDiscount={allDiscountAmount}
+            initialIsPercentDiscount={isDiscountPercent}
           />
 
           <div className="mt-4">

@@ -25,13 +25,13 @@ interface ProductData {
 }
 
 interface ProductSectionProps {
-  onProductsChange?: (products: Product[], totalAmount: number, totalAmountNoVat: number, totalVat: number, totalDiscount?: number) => void;
+  onProductsChange?: (products: Product[], totalAmount: number, totalAmountNoVat: number, totalVat: number, totalDiscount?: number, isPercentDiscount?: boolean) => void;
   warehouseName: string;
   vatType: VatType;
   shippingCost: number;
   products: Product[];
   setProducts: React.Dispatch<React.SetStateAction<Product[]>>;
-  initialTotalDiscount?: string;
+  initialTotalDiscount?: number;
   initialIsPercentDiscount?: boolean;
 }
 
@@ -52,8 +52,11 @@ interface ProductSectionProps {
   const [totalAmountNoVat, setTotalAmountNoVat] = useState<number>(0);
   const [totalVat, setTotalVat] = useState<number>(0);
   const [totalAmount, setTotalAmount] = useState<number>(0);
-  const [totalDiscount, setTotalDiscount] = useState<string>(
-    initialTotalDiscount || '0'
+  const [totalDiscount, setTotalDiscount] = useState<number>(
+    initialTotalDiscount || 0
+  );
+  const [totalDiscountInput, setTotalDiscountInput] = useState<string>(
+    (initialTotalDiscount || 0).toString()
   );
   const [isPercentDiscount, setIsPercentDiscount] = useState<boolean>(
     initialIsPercentDiscount !== undefined ? initialIsPercentDiscount : false
@@ -137,10 +140,10 @@ interface ProductSectionProps {
     // Calculate total discount amount
     let discountAmount = 0;
     if (isPercentDiscount) {
-      const discountPercent = parseFloat(totalDiscount) || 0;
+      const discountPercent = totalDiscount || 0;
       discountAmount = (sum * discountPercent) / 100;
     } else {
-      discountAmount = parseFloat(totalDiscount) || 0;
+      discountAmount = totalDiscount || 0;
     }
     
     // Ensure discount doesn't exceed total sum
@@ -166,7 +169,7 @@ interface ProductSectionProps {
     
     // Send the updated products to parent component
     if (onProductsChange) {
-      onProductsChange(products, totalAmount, totalAmountNoVat, totalVat, calculatedTotalDiscount);
+      onProductsChange(products, totalAmount, totalAmountNoVat, totalVat, discountAmount, isPercentDiscount);
     }
   }, [products, onProductsChange, vatType, totalDiscount, isPercentDiscount, shippingCost]);
 
@@ -174,6 +177,7 @@ interface ProductSectionProps {
     // Update totalDiscount when initialTotalDiscount prop changes
     if (initialTotalDiscount !== undefined) {
       setTotalDiscount(initialTotalDiscount);
+      setTotalDiscountInput(initialTotalDiscount.toString());
     }
   }, [initialTotalDiscount]);
 
@@ -320,6 +324,17 @@ if (numericValue < 0) {
     return new Intl.NumberFormat('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount);
   };
 
+  // Helper function to update discount values consistently
+  const updateDiscountValue = (inputValue: number) => {
+    setTotalDiscount(inputValue);
+    // Don't update totalDiscountInput here to avoid circular updates
+  };
+
+  // Helper function to validate discount input
+  const isValidDiscountInput = (value: string): boolean => {
+    return value === '' || /^[0-9]*\.?[0-9]*$/.test(value);
+  };
+
   return (
     <div className="mt-6 bg-white p-6 rounded-lg shadow-sm dark:bg-zinc-700">
       <div className="flex items-center justify-between mb-4">
@@ -344,7 +359,7 @@ if (numericValue < 0) {
               <th className="px-4 py-3 border-b border-r border-gray-200 text-center font-medium">จำนวน</th>
               <th className="px-4 py-3 border-b border-r border-gray-200 text-center font-medium">มูลค่าต่อหน่วย</th>
               <th className="px-4 py-3 border-b border-r border-gray-200 text-center font-medium">ส่วนลดบาทต่อหน่วย</th>
-              <th className="px-4 py-3 border-b border-r border-gray-200 text-center font-medium">รวม</th>
+              <th className="px-4 py-3 border-b border-gray-200 text-center font-medium">รวม</th>
               <th className="px-4 py-3 border-b border-gray-200 text-center font-medium">จัดการ</th>
             </tr>
           </thead>
@@ -412,7 +427,7 @@ if (numericValue < 0) {
                     />
                   </div>
                 </td>
-                <td className="px-4 py-3 border-b border-r border-gray-200 text-right font-medium">{formatCurrency(product.total)}</td>
+                <td className="px-4 py-3 border-b border-gray-200 text-right font-medium">{formatCurrency(product.total)}</td>
                 <td className="px-4 py-3 border-b border-gray-200 text-center">
                   <div 
                     onClick={() => handleRemoveProduct(index)}
@@ -435,15 +450,23 @@ if (numericValue < 0) {
               <td className="px-4 py-3 border-t border-r border-gray-200 text-right">
                 <div className="flex items-center justify-end">
                   <input
-                    type="text"
-                    value={totalDiscount}
+                    type="number"
+                    min={0}
+                    value={totalDiscountInput}
                     onChange={(e) => {
-                      // Only allow numbers, decimals, and empty string
                       const value = e.target.value;
-                      if (value === '' || /^[0-9]*\.?[0-9]*$/.test(value)) {
-                        setTotalDiscount(value);
+                      setTotalDiscountInput(value);
+                      if (isValidDiscountInput(value)) {
+                        const numericValue = parseFloat(value) || 0;
+                        setTotalDiscount(numericValue);
                       }
                     }}
+                    onBlur={() => {
+                      // Clean up the input on blur - ensure it shows a valid number
+                      const cleanValue = totalDiscount;
+                      setTotalDiscountInput(cleanValue.toString());
+                    }}
+                    placeholder="0"
                     className="w-24 text-right border border-gray-300 rounded p-1.5 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none mr-2"
                   />
                   <select
