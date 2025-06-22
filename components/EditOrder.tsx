@@ -197,24 +197,24 @@ export default function EditSellOrderForm({
         setOriginalTransactionData(transactionData); // Store original data
         setOrderState(prev => ({
           ...prev,
-          transaction_id: transactionData.transaction_id || actualTransactionId, // Ensure transaction_id is set
-          transaction_type: transactionData.transaction_type || "",
-          sell_method: transactionData.sell_method || "",
-          vat_type: transactionData.vat_type || "",
-          client_chat_name: transactionData.client_chat_name || "", 
-          client_name: transactionData.client_name || "",
-          client_id: transactionData.client_id || "",
-          client_tel: transactionData.client_tel || "",
-          client_email: transactionData.client_email || "",
-          client_address: transactionData.client_address || "",
-          client_description: transactionData.client_description || "",
-          tax_id: transactionData.tax_id || "",
-          branch_name: transactionData.branch_name || "",
-          branch_id: transactionData.branch_id || "",
-          warehouse: transactionData.warehouse || "",
-          shipping_method: transactionData.shipping_method || "",
-          shipping_address: transactionData.shipping_address || "",
-          notes: transactionData.notes || "",
+          transaction_id: sanitizeValue(transactionData.transaction_id) || actualTransactionId,
+          transaction_type: sanitizeValue(transactionData.transaction_type),
+          sell_method: sanitizeValue(transactionData.sell_method),
+          vat_type: sanitizeValue(transactionData.vat_type),
+          client_chat_name: sanitizeValue(transactionData.client_chat_name), 
+          client_name: sanitizeValue(transactionData.client_name),
+          client_id: sanitizeValue(transactionData.client_id),
+          client_tel: sanitizeValue(transactionData.client_tel),
+          client_email: sanitizeValue(transactionData.client_email),
+          client_address: sanitizeValue(transactionData.client_address),
+          client_description: sanitizeValue(transactionData.client_description),
+          tax_id: sanitizeValue(transactionData.tax_id),
+          branch_name: sanitizeValue(transactionData.branch_name),
+          branch_id: sanitizeValue(transactionData.branch_id),
+          warehouse: sanitizeValue(transactionData.warehouse) || "คลังสินค้าหลัก",
+          shipping_method: sanitizeValue(transactionData.shipping_method) || "หน้าร้าน",
+          shipping_address: sanitizeValue(transactionData.shipping_address),
+          notes: sanitizeValue(transactionData.notes),
           shipping_cost: Number(transactionData.shipping_cost) || 0
         }));
         let transformedItemData = await transformItemData(transactionData.items);
@@ -261,17 +261,17 @@ export default function EditSellOrderForm({
       }
       try {
         const contact = {
-          name: orderState.client_name,
+          name: sanitizeValue(orderState.client_name),
           client_id: "",
           tax_reference: {
-            tax_id: orderState.tax_id || "",
-            branch_name: orderState.branch_name || "",
-            branch_number: orderState.branch_id || ""
+            tax_id: sanitizeValue(orderState.tax_id),
+            branch_name: sanitizeValue(orderState.branch_name),
+            branch_number: sanitizeValue(orderState.branch_id)
           },
           contact_info: {
             name: "",
-            email: orderState.client_email || "",
-            phone: orderState.client_tel || "",
+            email: sanitizeValue(orderState.client_email),
+            phone: sanitizeValue(orderState.client_tel),
             home_phone: "",
             fax: ""
           },
@@ -280,7 +280,7 @@ export default function EditSellOrderForm({
             line: "",
             instagram: ""
           },
-          address: orderState.client_address || "",
+          address: sanitizeValue(orderState.client_address),
           group: "",
           notes: "",
           created_date: Timestamp.now(),
@@ -372,14 +372,14 @@ export default function EditSellOrderForm({
   const handleContactSelect = (contact : any) => {
     setOrderState(prev => ({
       ...prev,
-      client_name: contact.name,
-      client_id: contact.client_id,
-      client_tel: contact.contact_info.phone,
-      client_email: contact.contact_info.email,
-      client_address: contact.address,
-      tax_id: contact.tax_reference.tax_id,
-      branch_name: contact.tax_reference.branch_name,
-      branch_id: contact.tax_reference.branch_number
+      client_name: sanitizeValue(contact.name),
+      client_id: sanitizeValue(contact.client_id),
+      client_tel: sanitizeValue(contact.contact_info?.phone),
+      client_email: sanitizeValue(contact.contact_info?.email),
+      client_address: sanitizeValue(contact.address),
+      tax_id: sanitizeValue(contact.tax_reference?.tax_id),
+      branch_name: sanitizeValue(contact.tax_reference?.branch_name),
+      branch_id: sanitizeValue(contact.tax_reference?.branch_number)
     }));
     setShowSuggestions(false);
     setisCreateContactDisabled(true);
@@ -527,7 +527,8 @@ export default function EditSellOrderForm({
       };
 
       // Update the sell transaction - use transaction_id
-      await updateSellTransaction(orderState.transaction_id, formattedTransactionData);
+      const cleanedTransactionData = filterUndefinedValues(formattedTransactionData);
+      await updateSellTransaction(orderState.transaction_id, cleanedTransactionData);
 
       setModalState({
         isOpen: true,
@@ -589,6 +590,29 @@ export default function EditSellOrderForm({
       ...prev,
       isOpen: false
     }));
+  };
+
+  // Utility function to sanitize values and remove undefined
+  const sanitizeValue = (value: any): any => {
+    if (value === undefined || value === null) {
+      return "";
+    }
+    return value;
+  };
+
+  // Utility function to filter out undefined values from objects before Firestore operations
+  const filterUndefinedValues = (obj: any): any => {
+    const filtered: any = {};
+    for (const [key, value] of Object.entries(obj)) {
+      if (value !== undefined) {
+        if (typeof value === 'object' && value !== null && !Array.isArray(value) && !(value instanceof Timestamp)) {
+          filtered[key] = filterUndefinedValues(value);
+        } else {
+          filtered[key] = value;
+        }
+      }
+    }
+    return filtered;
   };
 
   return (

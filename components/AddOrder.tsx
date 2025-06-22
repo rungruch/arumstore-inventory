@@ -177,25 +177,25 @@ export default function AddSellOrderForm({
         let transactionData:any = await getSellTransactionByTransactionId(ref_transaction_id);
         setOrderState(prev => ({
           ...prev,
-          transaction_type: transactionData.transaction_type || "",
-          sell_method: transactionData.sell_method || "",
-          vat_type: transactionData.vat_type || "",
-          client_name: transactionData.client_name || "",
-          client_id: transactionData.client_id || "",
-          client_tel: transactionData.client_tel || "",
-          client_email: transactionData.client_email || "",
-          client_address: transactionData.client_address || "",
-          client_description: transactionData.client_description || "",
-          tax_id: transactionData.tax_id || "",
-          branch_name: transactionData.branch_name || "",
-          branch_id: transactionData.branch_id || "",
-          warehouse: transactionData.warehouse || "",
-          shipping_method: transactionData.shipping_method || "",
-          shipping_address: transactionData.shipping_address || "",
-          notes: transactionData.notes || "",
+          transaction_type: sanitizeValue(transactionData.transaction_type),
+          sell_method: sanitizeValue(transactionData.sell_method),
+          vat_type: sanitizeValue(transactionData.vat_type),
+          client_name: sanitizeValue(transactionData.client_name),
+          client_id: sanitizeValue(transactionData.client_id),
+          client_tel: sanitizeValue(transactionData.client_tel),
+          client_email: sanitizeValue(transactionData.client_email),
+          client_address: sanitizeValue(transactionData.client_address),
+          client_description: sanitizeValue(transactionData.client_description),
+          tax_id: sanitizeValue(transactionData.tax_id),
+          branch_name: sanitizeValue(transactionData.branch_name),
+          branch_id: sanitizeValue(transactionData.branch_id),
+          warehouse: sanitizeValue(transactionData.warehouse) || "คลังสินค้าหลัก",
+          shipping_method: sanitizeValue(transactionData.shipping_method) || "หน้าร้าน",
+          shipping_address: sanitizeValue(transactionData.shipping_address),
+          notes: sanitizeValue(transactionData.notes),
           shipping_cost: Number(transactionData.shipping_cost) || 0
         }));
-        let transformedItemData = await transformItemData(transactionData.items);
+        let transformedItemData = await transformItemData(transactionData.items, transactionData.warehouse || "คลังสินค้าหลัก");
         setProducts(transformedItemData)
         setAllDiscountAmount(Number(transactionData.total_discount) || 0);
         setIsDiscountPercent(false); // Always load as fixed amount since we store fixed amounts
@@ -222,7 +222,7 @@ export default function AddSellOrderForm({
       }
     };
     fetchData();
-  }, []);
+  }, [ref_transaction_id]); // Add ref_transaction_id to dependencies
 
     const handleSaveContact = async () => {
       if (!orderState.client_name.trim()) {
@@ -235,17 +235,17 @@ export default function AddSellOrderForm({
       }
       try {
         const contact = {
-          name: orderState.client_name || "",
+          name: sanitizeValue(orderState.client_name),
           client_id: "",
           tax_reference: {
-            tax_id: orderState.tax_id || "",
-            branch_name: orderState.branch_name || "",
-            branch_number: orderState.branch_id || ""
+            tax_id: sanitizeValue(orderState.tax_id),
+            branch_name: sanitizeValue(orderState.branch_name),
+            branch_number: sanitizeValue(orderState.branch_id)
           },
           contact_info: {
             name: "",
-            email: orderState.client_email || "",
-            phone: orderState.client_tel || "",
+            email: sanitizeValue(orderState.client_email),
+            phone: sanitizeValue(orderState.client_tel),
             home_phone: "",
             fax: ""
           },
@@ -254,7 +254,7 @@ export default function AddSellOrderForm({
             line: "",
             instagram: ""
           },
-          address: orderState.client_address || "",
+          address: sanitizeValue(orderState.client_address),
           group: "",
           notes: "",
           created_date: Timestamp.now(),
@@ -344,21 +344,22 @@ export default function AddSellOrderForm({
   const handleContactSelect = (contact : any) => {
     setOrderState(prev => ({
       ...prev,
-      client_name: contact.name || "",
-      client_id: contact.client_id || "",
-      client_tel: contact.contact_info?.phone || "",
-      client_email: contact.contact_info?.email || "",
-      client_address: contact.address || "",
-      tax_id: contact.tax_reference?.tax_id || "",
-      branch_name: contact.tax_reference?.branch_name || "",
-      branch_id: contact.tax_reference?.branch_number || "",
-      shipping_address: contact.address || ""
+      client_name: sanitizeValue(contact.name),
+      client_id: sanitizeValue(contact.client_id),
+      client_tel: sanitizeValue(contact.contact_info?.phone),
+      client_email: sanitizeValue(contact.contact_info?.email),
+      client_address: sanitizeValue(contact.address),
+      tax_id: sanitizeValue(contact.tax_reference?.tax_id),
+      branch_name: sanitizeValue(contact.tax_reference?.branch_name),
+      branch_id: sanitizeValue(contact.tax_reference?.branch_number),
+      shipping_address: sanitizeValue(contact.address)
     }));
     setShowSuggestions(false);
     setisCreateContactDisabled(true);
   };
 
-  async function transformItemData(originalData: any[]): Promise<Product[]> {
+  async function transformItemData(originalData: any[], warehouseName: string): Promise<Product[]> {
+    if (!originalData) return [];
     return Promise.all(originalData.map(async item => {
       let leatest_product:any = await getProductByID(item.sku);
       return {
@@ -369,7 +370,7 @@ export default function AddSellOrderForm({
         price: item.price,
         discount: item.discount ?? 0,
         total: item.subtotal ?? 0,
-        stock: leatest_product.stocks[orderState.warehouse] ?? 0,
+        stock: leatest_product.stocks?.[warehouseName] ?? leatest_product.stocks?.['คลังสินค้าหลัก'] ?? 0,
         unit_type: leatest_product.unit_type,
         sku_image: item.sku_image || leatest_product.sku_image
       };
@@ -423,7 +424,25 @@ export default function AddSellOrderForm({
       setValidationError("");
 
     const formattedTransactionData: FormattedOrderData = {
-      ...orderState,
+      // Explicitly set each field with sanitized values instead of spreading orderState
+      transaction_id: sanitizeValue(orderState.transaction_id),
+      transaction_type: orderState.transaction_type,
+      sell_method: sanitizeValue(orderState.sell_method),
+      vat_type: orderState.vat_type,
+      client_chat_name: sanitizeValue(orderState.client_chat_name),
+      client_name: sanitizeValue(orderState.client_name),
+      client_id: sanitizeValue(orderState.client_id),
+      client_tel: sanitizeValue(orderState.client_tel),
+      client_email: sanitizeValue(orderState.client_email),
+      client_address: sanitizeValue(orderState.client_address),
+      client_description: sanitizeValue(orderState.client_description),
+      tax_id: sanitizeValue(orderState.tax_id),
+      branch_name: sanitizeValue(orderState.branch_name),
+      branch_id: sanitizeValue(orderState.branch_id),
+      warehouse: sanitizeValue(orderState.warehouse),
+      shipping_method: sanitizeValue(orderState.shipping_method),
+      shipping_address: sanitizeValue(orderState.shipping_address),
+      notes: sanitizeValue(orderState.notes),
       shipping_cost: Number(orderState.shipping_cost),
       status: OrderStatus.PENDING,
       items: orderItems.filter(item => item.id !== '').map(item => ({
@@ -435,7 +454,7 @@ export default function AddSellOrderForm({
         price: item.price,
         discount: item.discount,
         subtotal: item.total,
-        warehouse_id: orderState.warehouse,
+        warehouse_id: sanitizeValue(orderState.warehouse),
         sku_image: item.sku_image
       })),
       total_discount: totalDiscountAmount,
@@ -461,7 +480,8 @@ export default function AddSellOrderForm({
       edit_history: []
     };
 
-      await createSellTransactionv2(formattedTransactionData);
+      const cleanedTransactionData = filterUndefinedValues(formattedTransactionData);
+      await createSellTransactionv2(cleanedTransactionData);
 
       // Reset form
       setOrderState({
@@ -543,6 +563,29 @@ export default function AddSellOrderForm({
       ...prev,
       isOpen: false
     }));
+  };
+
+  // Utility function to sanitize values and remove undefined
+  const sanitizeValue = (value: any): any => {
+    if (value === undefined || value === null) {
+      return "";
+    }
+    return value;
+  };
+
+  // Utility function to filter out undefined values from objects before Firestore operations
+  const filterUndefinedValues = (obj: any): any => {
+    const filtered: any = {};
+    for (const [key, value] of Object.entries(obj)) {
+      if (value !== undefined) {
+        if (typeof value === 'object' && value !== null && !Array.isArray(value) && !(value instanceof Timestamp)) {
+          filtered[key] = filterUndefinedValues(value);
+        } else {
+          filtered[key] = value;
+        }
+      }
+    }
+    return filtered;
   };
 
   return (

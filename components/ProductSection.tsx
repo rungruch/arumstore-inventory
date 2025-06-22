@@ -452,6 +452,7 @@ if (numericValue < 0) {
                   <input
                     type="number"
                     min={0}
+                    step="0.001"
                     value={totalDiscountInput}
                     onChange={(e) => {
                       const value = e.target.value;
