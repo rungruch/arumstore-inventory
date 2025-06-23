@@ -293,28 +293,34 @@ function sanitizeSKUForDocId(sku: string): string {
 export async function createProduct(productData: any) {
   try {
       const productsCollection = collection(db, "products");
-      // Use sanitized SKU as document ID while keeping original SKU in the data
+      
+      // Sanitize the SKU for use as document ID
       const sanitizedSKU = sanitizeSKUForDocId(productData.sku);
+      
+      // Update the product data to use the sanitized SKU
+      const updatedProductData = {
+        ...productData,
+        sku: sanitizedSKU
+      };
+      
+      // Use the sanitized SKU as document ID
       const docRef = doc(productsCollection, sanitizedSKU);
       
       // Check for duplicate document ID
       const existingDoc = await getDoc(docRef);
       if (existingDoc.exists()) {
-        throw new Error(`Product with SKU "${productData.sku}" already exists.`);
+        throw new Error(`Product with SKU "${sanitizedSKU}" already exists.`);
       }
       
-      // Also check if a product with the same SKU already exists (in case of different sanitization)
-      const skuQuery = query(productsCollection, where("sku", "==", productData.sku));
-      const existingSKUDocs = await getDocs(skuQuery);
-      if (!existingSKUDocs.empty) {
-        throw new Error(`Product with SKU "${productData.sku}" already exists.`);
-      }
-      
-      await setDoc(docRef, productData);
-      return { id: docRef.id, ...productData };
+      await setDoc(docRef, updatedProductData);
+      return { id: docRef.id, ...updatedProductData };
   } catch (error) {
       console.error("Error adding product:", error);
-      throw error; // Re-throw the original error instead of a generic one
+      // If the error is due to invalid document ID characters, provide a helpful message
+      if (error instanceof Error && error.message.includes('Invalid document')) {
+        throw new Error(`SKU "${productData.sku}" contains invalid characters for Firestore document ID. Please use only alphanumeric characters, hyphens, and underscores.`);
+      }
+      throw error; // Re-throw the original error
   }
 }
 
