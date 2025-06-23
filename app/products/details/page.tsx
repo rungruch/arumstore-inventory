@@ -2,7 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { getProductByID, deleteProductById } from "@/app/firebase/firestore";
+import { getProductByID, deleteProductById, getAllActiveProducts } from "@/app/firebase/firestore";
 import { getMonthlyIncomeByDateSku, getProductPeriodMonthlyIncomeSummarybySku, getMonthlyProductTransactions } from '@/app/firebase/firestoreStats';
 import Image from "next/image";
 import { Products } from "@/app/firebase/interfaces";
@@ -104,7 +104,21 @@ export default function ProductDetails() {
     const fetchProductDetails = async () => {
       try {
         setLoading(true);
-        const productData = await getProductByID(psku);
+        // Try to get product by ID first, if that fails, try to get by SKU
+        let productData;
+        try {
+          // First assume psku is a product ID
+          productData = await getProductByID(psku);
+        } catch (error) {
+          // If that fails, it might be a SKU, so query by SKU
+          console.log("Failed to get by ID, trying by SKU...");
+          const products = await getAllActiveProducts();
+          productData = products.find(p => p.sku === psku);
+          if (!productData) {
+            throw new Error(`Product with SKU ${psku} not found`);
+          }
+        }
+        
         if (productData && (productData as Products).stocks) {
           setProduct(productData as Products);
           let stock = Object.values(((productData as Products).stocks || {})).reduce((a, b) => a + b, 0);
@@ -188,7 +202,8 @@ export default function ProductDetails() {
   };
   const handleDeleteProduct = async (sku: string) => {
     try {
-      await deleteProductById(sku);
+      // Use the product ID from the loaded product, not the SKU
+      await deleteProductById(product?.id || "");
       setTrigger(!trigger); // Refresh the product list
       closeModal();
       router.push('/products');
@@ -260,14 +275,14 @@ export default function ProductDetails() {
             {hasPermission('products', 'edit') && (
               <>
             <NavigationLink
-              href={`/products/edit?psku=${product.sku}`}
+              href={`/products/edit?psku=${product.id}`}
               className="px-4 py-2 rounded-md text-sm font-medium flex items-center whitespace-nowrap text-gray-600 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-700"
             >
               <Settings size={16} className="mr-2" />
               แก้ไข
             </NavigationLink>
             <NavigationLink
-              href={`/products/addtransfer?psku=${product.sku}`}
+              href={`/products/addtransfer?psku=${product.id}`}
               className="px-4 py-2 rounded-md text-sm font-medium flex items-center whitespace-nowrap text-gray-600 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-700"
             >
               <MoveRight size={16} className="mr-2" />

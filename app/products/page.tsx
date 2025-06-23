@@ -476,7 +476,7 @@ export default function ProductPage() {
                       className="fixed hidden z-50 w-56 bg-white shadow-xl rounded-lg border border-gray-200 dark:bg-zinc-800 dark:border-zinc-600"
                     >
                       <div className="py-1">
-                        <NavigationLink href={`/products/details?psku=${product.sku}`} className="block px-4 py-2 text-sm text-gray-800 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-zinc-700">
+                        <NavigationLink href={`/products/details?psku=${product.id}`} className="block px-4 py-2 text-sm text-gray-800 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-zinc-700">
                           ดูภาพรวม
                         </NavigationLink>
                         {hasPermission('products', 'edit') && (
@@ -494,10 +494,10 @@ export default function ProductPage() {
                           className="block w-full text-left px-4 py-2 text-sm text-gray-800 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-zinc-700">
                           ปรับจำนวน
                         </button>
-                        <NavigationLink href={`/products/addtransfer?psku=${product.sku}`} className="block px-4 py-2 text-sm text-gray-800 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-zinc-700">
+                        <NavigationLink href={`/products/addtransfer?psku=${product.id}`} className="block px-4 py-2 text-sm text-gray-800 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-zinc-700">
                           โอนสินค้า
                         </NavigationLink>
-                        <NavigationLink href={`/products/edit?psku=${product.sku}`} className="block px-4 py-2 text-sm text-gray-800 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-zinc-700">
+                        <NavigationLink href={`/products/edit?psku=${product.id}`} className="block px-4 py-2 text-sm text-gray-800 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-zinc-700">
                           แก้ไข
                         </NavigationLink>
                         </>

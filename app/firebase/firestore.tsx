@@ -553,7 +553,7 @@ export const getTotalSellTransactionCount = async (
   return snapshot.data().count;
 }
 
- async function getProductBySKU(sku: string) {
+export async function getProductBySKU(sku: string) {
   try {
     // Execute the query
     const querySnapshot = await getDocs(
@@ -565,13 +565,14 @@ export const getTotalSellTransactionCount = async (
       throw new Error(`Product with SKU ${sku} not found`);
     }
 
-    // Map the results into an array of category objects
-    return querySnapshot.docs.map((doc) => ({
+    // Return the first (and only) document
+    const doc = querySnapshot.docs[0];
+    return {
       id: doc.id,
       ...doc.data(),
-    }));
+    };
   } catch (error) {
-    console.error("Error fetching category by partial name:", error);
+    console.error("Error fetching product by SKU:", error);
     throw error;
   }
 }

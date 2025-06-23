@@ -462,7 +462,7 @@ export default function ProductListPage() {
                         )}
                         <div>
                           <NavigationLink
-                            href={`/products/details?psku=${product.sku}`}
+                            href={`/products/details?psku=${product.id}`}
                             passHref
                           >
                             <span className="text-green-600 dark:text-green-400 hover:text-green-700 dark:hover:text-green-300 hover:underline cursor-pointer font-semibold">
@@ -636,7 +636,7 @@ export default function ProductListPage() {
                             className="fixed hidden z-50 w-56 bg-white dark:bg-gray-800 shadow-xl rounded-lg border border-gray-200 dark:border-gray-600 backdrop-blur-sm"
                           >
                             <div className="py-2">
-                              <NavigationLink href={`/products/details?psku=${product.sku}`} className="block px-4 py-3 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors duration-200">
+                              <NavigationLink href={`/products/details?psku=${product.id}`} className="block px-4 py-3 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors duration-200">
                                 ดูภาพรวม
                               </NavigationLink>
                               <div className="border-t border-gray-100 dark:border-gray-600 my-1" />
@@ -655,10 +655,10 @@ export default function ProductListPage() {
                               </button>
                               {hasPermission('products', 'edit') ? (
                                 <>
-                                  <NavigationLink href={`/products/addtransfer?psku=${product.sku}`} className="block px-4 py-3 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors duration-200">
+                                  <NavigationLink href={`/products/addtransfer?psku=${product.id}`} className="block px-4 py-3 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors duration-200">
                                     โอนสินค้า
                                   </NavigationLink>
-                                  <NavigationLink href={`/products/edit?psku=${product.sku}`} className="block px-4 py-3 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors duration-200">
+                                  <NavigationLink href={`/products/edit?psku=${product.id}`} className="block px-4 py-3 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors duration-200">
                                     แก้ไข
                                   </NavigationLink>
                                 </>

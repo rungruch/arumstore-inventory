@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect, FormEvent, ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
-import { getProductByID, getSellTransactionByTransactionId, generateRandomSellTransactionId, getProductWarehouse, createSellTransactionv2, updateSellTransaction, getContactsByName, getContactsPaginated, getSalesMethods, getShippingMethods } from "@/app/firebase/firestore";
+import { getProductByID, getProductBySKU, getSellTransactionByTransactionId, generateRandomSellTransactionId, getProductWarehouse, createSellTransactionv2, updateSellTransaction, getContactsByName, getContactsPaginated, getSalesMethods, getShippingMethods } from "@/app/firebase/firestore";
 import Modal from "@/components/modal";
 import { ModalTitle } from '@/components/enum';
 import { Timestamp } from "firebase/firestore";
@@ -388,7 +388,7 @@ export default function EditSellOrderForm({
   async function transformItemData(originalData: any[]): Promise<Product[]> {
     if (!originalData) return []; // Add a guard for undefined originalData
     return Promise.all(originalData.map(async item => {
-      let leatest_product:any = await getProductByID(item.sku);
+      let leatest_product:any = await getProductBySKU(item.sku);
       return {
         id: item.sku,
         product_code: item.sku,
