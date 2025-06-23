@@ -76,37 +76,12 @@ export default function ProductDetails() {
   useEffect(() => {
     if (!psku) return;
 
-    const getIncome = async () => {
-      const date = new Date();
-      let productMonthlyData = await getMonthlyIncomeByDateSku(psku, date);
-      setProductMonthlySummary(productMonthlyData);
-    };
-    getIncome();
-
-    const getIncome6Month = async () => {
-      let product6MonthlySummary = await getProductPeriodMonthlyIncomeSummarybySku(psku, monthLength); // Use monthLength
-      setProduct6MonthlySummary(product6MonthlySummary);
-    };
-    getIncome6Month();
-
-    const fetchTransactionHistory = async () => {
-      try {
-        setTransactionsLoading(true);
-        // Use the new getMonthlyProductTransactions function with current month
-        const transactions = await getMonthlyProductTransactions(psku, new Date());
-        setProductTransactions(transactions);
-      } catch (error) {
-        console.error("Error fetching monthly product transactions:", error);
-      } finally {
-        setTransactionsLoading(false);
-      }
-    };
-    fetchTransactionHistory();
-
-    const fetchProductDetails = async () => {
+    const fetchAllData = async () => {
       try {
         setLoading(true);
-        // Try to get product by ID first, if that fails, try to get by SKU
+        setTransactionsLoading(true);
+        
+        // First, get the product data
         let productData;
         try {
           // First assume psku is a product ID
@@ -127,19 +102,38 @@ export default function ProductDetails() {
           setstockAmount(stock);
           let pending = Object.values(((productData as Products).pending_stock || {})).reduce((a, b) => a + b, 0);
           setstockPending(pending);
+
+          // Now use the actual SKU from the loaded product for the stats functions
+          const actualSKU = (productData as Products).sku;
+          
+          // Fetch all data using the actual SKU
+          const date = new Date();
+          
+          // Fetch income data
+          const productMonthlyData = await getMonthlyIncomeByDateSku(actualSKU, date);
+          setProductMonthlySummary(productMonthlyData);
+
+          // Fetch 6-month income summary
+          const product6MonthlySummary = await getProductPeriodMonthlyIncomeSummarybySku(actualSKU, monthLength);
+          setProduct6MonthlySummary(product6MonthlySummary);
+
+          // Fetch transaction history
+          const transactions = await getMonthlyProductTransactions(actualSKU, date);
+          setProductTransactions(transactions);
         } else {
           setProduct(null);
         }
       } catch (error) {
-        console.error("Error fetching product details:", error);
+        console.error("Error fetching product data:", error);
         setProduct(null);
       } finally {
         setLoading(false);
+        setTransactionsLoading(false);
       }
     };
 
-    fetchProductDetails();
-  }, [psku, trigger, monthLength]); // Add monthLength to dependencies
+    fetchAllData();
+  }, [psku, trigger, monthLength]);
 
   // Helper function to get transaction type in Thai
   const getTransactionTypeText = (type: string) => {
@@ -549,7 +543,7 @@ export default function ProductDetails() {
                   <tbody className="bg-white divide-y divide-gray-200 dark:bg-zinc-800 dark:divide-zinc-700">
                     {productTransactions.map((transaction, index) => {
                       // Find the quantity for this specific SKU in the transaction
-                      const skuDetails = getSkuDetails(transaction.items, psku || '');
+                      const skuDetails = getSkuDetails(transaction.items, product?.sku || '');
                       
                       return (
                         <tr key={transaction.id || index} className="hover:bg-gray-50 dark:hover:bg-zinc-700">

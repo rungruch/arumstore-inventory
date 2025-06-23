@@ -5,10 +5,10 @@ import ProtectedRoute from "@/components/ProtectedRoute";
 
 const addProductpage = () => {
   const searchParams = useSearchParams();
-  const sku = searchParams.get("psku") || "";
+  const productId = searchParams.get("psku") || ""; // psku is actually a product ID
   return (
     <ProtectedRoute module='products' action="edit">
-      <EditProduct sku={sku}></EditProduct>
+      <EditProduct sku={productId}></EditProduct>
     </ProtectedRoute>
   )
 }
