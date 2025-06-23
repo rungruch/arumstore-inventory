@@ -30,6 +30,7 @@ interface ModalState {
   title: string;
   message: string;
   sku: string;
+  id?: string;
 }
 
 interface WarehouseStock {
@@ -59,7 +60,8 @@ export default function ProductDetails() {
     isOpen: false,
     title: "",
     message: "",
-    sku: ""
+    sku: "",
+    id: ""
   });
   const [trigger, setTrigger] = useState(false);
   const [selectedStock, setSelectedStock] = useState<{
@@ -200,9 +202,9 @@ export default function ProductDetails() {
     }));
 
   };
-  const handleDeleteProduct = async (sku: string) => {
+  const handleDeleteProduct = async () => {
     try {
-      // Use the product ID from the loaded product, not the SKU
+      // Use the product ID from the loaded product
       await deleteProductById(product?.id || "");
       setTrigger(!trigger); // Refresh the product list
       closeModal();
@@ -229,7 +231,7 @@ export default function ProductDetails() {
         onClose={closeModal}
         title={modalState.title}
         message={modalState.message}
-        onConfirm={() => handleDeleteProduct(modalState.sku)}
+        onConfirm={() => handleDeleteProduct()}
       />
 
       {selectedStock && (

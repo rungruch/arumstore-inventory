@@ -178,7 +178,13 @@ export default function ProductPage() {
 
   const handleDeleteProduct = async (sku: string) => {
     try {
-      await deleteProductById(sku);
+      // Find the product ID from the SKU
+      const product = allProducts.find(p => p.sku === sku);
+      if (!product) {
+        throw new Error(`Product with SKU ${sku} not found`);
+      }
+      
+      await deleteProductById(product.id);
       setTrigger(!trigger); // Refresh the product list
       closeModal();
     } catch (error) {
