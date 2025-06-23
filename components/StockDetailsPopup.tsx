@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { generateRandomAdjustTransactionId, createAdjustStockTransaction } from '@/app/firebase/firestore';
 
 interface StockDetailsPopupProps {
+  productId: string;
   productName: string;
   productSKU: string;
   stocks: Record<string, number>;
@@ -12,7 +13,7 @@ interface StockDetailsPopupProps {
   onUpdate: () => void; // Add this new prop
 }
 
-export default function StockDetailsPopup({ productName, productSKU, stocks, pendingStocks, buyPrice, onClose, onUpdate }: StockDetailsPopupProps) {
+export default function StockDetailsPopup({ productId, productName, productSKU, stocks, pendingStocks, buyPrice, onClose, onUpdate }: StockDetailsPopupProps) {
   const [adjustingWarehouse, setAdjustingWarehouse] = useState<string | null>(null);
   const [selectedWarehouseCurrentStock, setSelectedWarehouseCurrentStock] = useState(0);
   const [adjustPrice, setAdjustPrice] = useState<number>(0);
@@ -164,6 +165,7 @@ export default function StockDetailsPopup({ productName, productSKU, stocks, pen
                       await createAdjustStockTransaction(
                         await generateRandomAdjustTransactionId(),
                         { 
+                        productId: productId,
                         sku: productSKU, 
                         quantity: adjustQuantity,
                         newBuyPrice: adjustPrice

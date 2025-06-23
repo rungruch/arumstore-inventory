@@ -1413,7 +1413,7 @@ export async function createTransferTransactionCompleted(
 
 export async function createAdjustStockTransaction(
   transaction_id: string,
-  item: { sku: string; quantity: number, newBuyPrice: number },
+  item: { productId: string; sku: string; quantity: number, newBuyPrice: number },
   to_warehouse: string,
   notes: string = "",
   createdBy: string,
@@ -1425,12 +1425,12 @@ export async function createAdjustStockTransaction(
       const productsRef = collection(db, "products");
       const transactionRef = collection(db, "transactions");
 
-      // Get the product document directly by SKU
-      const productDoc = doc(productsRef, item.sku);
+      // Get the product document directly by ID
+      const productDoc = doc(productsRef, item.productId);
       const productSnapshot = await getDoc(productDoc);
 
       if (!productSnapshot.exists()) {
-        throw new Error(`Product with SKU ${item.sku} not found`);
+        throw new Error(`Product with ID ${item.productId} not found`);
       }
 
       const productData = productSnapshot.data();

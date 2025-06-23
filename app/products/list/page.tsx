@@ -43,6 +43,7 @@ export default function ProductListPage() {
   const [isSearchMode, setIsSearchMode] = useState(false); // Track if we're in search mode
   const { hasPermission } = useAuth();
   const [selectedStock, setSelectedStock] = useState<{
+    productId: string;
     productName: string;
     productSKU: string;
     stocks: Record<string, number>;
@@ -479,6 +480,7 @@ export default function ProductListPage() {
                       <td className="p-4">
                         <span
                           onClick={() => setSelectedStock({
+                            productId: product.id,
                             productName: product.name,
                             productSKU: product.sku,
                             stocks: product.stocks,
@@ -499,6 +501,7 @@ export default function ProductListPage() {
                       <td className="p-4 w-[10%] text-left">
                         <span
                           onClick={() => setSelectedStock({
+                            productId: product.id,
                             productName: product.name,
                             productSKU: product.sku,
                             stocks: product.stocks,
@@ -640,6 +643,7 @@ export default function ProductListPage() {
                               <button
                                 disabled={!hasPermission('products', 'edit')}
                                 onClick={() => setSelectedStock({
+                                  productId: product.id,
                                   productName: product.name,
                                   productSKU: product.sku,
                                   stocks: product.stocks,
@@ -753,6 +757,7 @@ export default function ProductListPage() {
           </div>
           {selectedStock && (
             <StockDetailsPopup
+              productId={selectedStock.productId}
               productName={selectedStock.productName}
               productSKU={selectedStock.productSKU}
               buyPrice={selectedStock.buyPrice}

@@ -5,11 +5,9 @@ import { useState, useEffect, useMemo } from "react";
 import FlexTable from "@/components/FlexTable";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import AddProductPopup from "@/components/AddProduct";
-import { Warehouse } from "@/app/firebase/interfaces";
 import Image from "next/image";
 import { NavigationLink } from "@/components/providers/navigation-link";
 import StockDetailsPopup from "@/components/StockDetailsPopup";
-import { ProductStatus } from "../firebase/enum";
 import Modal from "@/components/modal";
 import { ModalTitle } from '@/components/enum';
 import ProtectedRoute from "@/components/ProtectedRoute";
@@ -34,6 +32,7 @@ export default function ProductPage() {
   const [pageSize, setPageSize] = useState(10); // Default page size is 10
   const [trigger, setTrigger] = useState(false);
   const [selectedStock, setSelectedStock] = useState<{
+    productId: string;
     productName: string;
     productSKU: string;
     stocks: Record<string, number>;
@@ -297,7 +296,7 @@ export default function ProductPage() {
                     )}
                   <div>
                     <NavigationLink
-                      href={`/products/details?psku=${product.sku}`}
+                      href={`/products/details?psku=${product.id}`}
                       passHref
                     >
                       <span className="text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100 hover:underline truncate cursor-pointer max-w-[200px] block overflow-hidden text-ellipsis whitespace-nowrap font-medium" title={product.name}>
@@ -317,6 +316,7 @@ export default function ProductPage() {
                 <td className="p-3">
                   <span
                     onClick={() => setSelectedStock({
+                      productId: product.id,
                       productName: product.name,
                       productSKU: product.sku,
                       stocks: product.stocks,
@@ -338,6 +338,7 @@ export default function ProductPage() {
                 <td className="p-3 w-[10%] text-left">
                   <span
                     onClick={() => setSelectedStock({
+                      productId: product.id,
                       productName: product.name,
                       productSKU: product.sku,
                       stocks: product.stocks,
@@ -483,6 +484,7 @@ export default function ProductPage() {
                           <div className="border-t border-gray-200 dark:border-zinc-600 my-1" />
                         <button
                           onClick={() => setSelectedStock({
+                          productId: product.id,
                           productName: product.name,
                           productSKU: product.sku,
                           stocks: product.stocks,
@@ -571,6 +573,7 @@ export default function ProductPage() {
       </div>
       {selectedStock && (
         <StockDetailsPopup
+          productId={selectedStock.productId}
           productName={selectedStock.productName}
           productSKU={selectedStock.productSKU}
           buyPrice={selectedStock.buyPrice}

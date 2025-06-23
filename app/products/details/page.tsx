@@ -63,6 +63,7 @@ export default function ProductDetails() {
   });
   const [trigger, setTrigger] = useState(false);
   const [selectedStock, setSelectedStock] = useState<{
+    productId: string;
     productName: string;
     productSKU: string;
     stocks: Record<string, number>;
@@ -218,6 +219,7 @@ export default function ProductDetails() {
 
       {selectedStock && (
         <StockDetailsPopup
+          productId={selectedStock.productId}
           productName={selectedStock.productName}
           productSKU={selectedStock.productSKU}
           buyPrice={product.price.buy_price}
@@ -273,6 +275,7 @@ export default function ProductDetails() {
             </NavigationLink>
             <button
               onClick={() => setSelectedStock({
+                productId: product.id,
                 productName: product.name,
                 productSKU: product.sku,
                 stocks: product.stocks,
