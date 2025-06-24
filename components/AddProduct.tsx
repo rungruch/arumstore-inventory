@@ -120,7 +120,42 @@ import { ProductStatus } from "@/app/firebase/enum";
             }));
         }
 
-        setValidationError("");
+        // Real-time SKU validation feedback
+        if (name === "productCode" && value.trim()) {
+            const skuValidation = validateSKU(value);
+            if (!skuValidation.isValid) {
+                setValidationError(skuValidation.error!);
+            } else {
+                setValidationError("");
+            }
+        } else {
+            setValidationError("");
+        }
+    };
+
+    const validateSKU = (sku: string): { isValid: boolean; error?: string } => {
+        if (!sku.trim()) {
+            return { isValid: false, error: "กรุณากรอกรหัสสินค้า" };
+        }
+        
+        // Check for invalid characters that would cause Firestore issues
+        const invalidChars = /[\/\\<>#%\{\}\|\^\~\[\]`\s]/;
+        if (invalidChars.test(sku)) {
+            return { 
+                isValid: false, 
+                error: `รหัสสินค้า "${sku}" มีตัวอักษรที่ไม่ถูกต้อง (ไม่อนุญาต: / \\ < > # % { } | ^ ~ [ ] \` และช่องว่าง)` 
+            };
+        }
+        
+        // Check for very long SKUs
+        if (sku.length > 100) {
+            return { 
+                isValid: false, 
+                error: `รหัสสินค้า "${sku}" ยาวเกินไป (ไม่เกิน 100 ตัวอักษร)` 
+            };
+        }
+        
+        return { isValid: true };
     };
 
     const handleSave = async () => {
@@ -130,6 +165,18 @@ import { ProductStatus } from "@/app/firebase/enum";
                 isOpen: true,
                 title: ModalTitle.WARNING,
                 message: `กรุณากรอกชื่อสินค้า`,
+            });
+            return;
+        }
+
+        // Validate SKU format
+        const skuValidation = validateSKU(productState.productCode);
+        if (!skuValidation.isValid) {
+            setValidationError(skuValidation.error!);
+            setModalState({
+                isOpen: true,
+                title: ModalTitle.WARNING,
+                message: skuValidation.error!,
             });
             return;
         }
@@ -312,7 +359,10 @@ import { ProductStatus } from "@/app/firebase/enum";
                             <label className="block mb-2 font-bold">หน่วย <span className="text-red-500">*</span></label>
                             <input type="text" name="unit" placeholder="หน่วย (ชิ้น, ตัว)" value={productState.unit} onChange={handleChange} className="w-full border p-2 rounded-md mb-4 dark:border-gray-700" />
                             <label className="block mb-2 font-bold">รหัสสินค้า</label>
-                            <input type="text" name="productCode" placeholder="รหัสสินค้า" value={productState.productCode} onChange={handleChange} className="w-full border p-2 rounded-md mb-4 dark:border-gray-700" />
+                            <input type="text" name="productCode" placeholder="รหัสสินค้า" value={productState.productCode} onChange={handleChange} className="w-full border p-2 rounded-md mb-2 dark:border-gray-700" />
+                            <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
+                                หมายเหตุ: รหัสสินค้าต้องไม่มี / \ &lt; &gt; # % {`{ } | ^ ~ [ ]`} ` และช่องว่าง
+                            </p>
                             <label className="block mb-2 font-bold">บาร์โค้ด</label>
                             <input type="text" name="qrBarcode" placeholder="รหัสคิวอาร์โค้ดและบาร์โค้ด" value={productState.qrBarcode} onChange={handleChange} className="w-full border p-2 rounded-md mb-4 dark:border-gray-700" />
                             <label className="block mb-2 font-bold">รายละเอียด</label>

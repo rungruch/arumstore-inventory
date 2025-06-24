@@ -108,6 +108,21 @@ export default function ImportProductsFromExcel({ onImportSuccess, onClose }: Im
       errors.push('ชื่อสินค้าไม่สามารถเว้นว่างได้');
     }
 
+    // Validate SKU format (if provided)
+    const providedSku = excelRow['รหัสสินค้า']?.toString().trim();
+    if (providedSku) {
+      // Check for invalid characters that would cause Firestore issues
+      const invalidChars = /[\/\\<>#%\{\}\|\^\~\[\]`\s]/;
+      if (invalidChars.test(providedSku)) {
+        errors.push(`รหัสสินค้า "${providedSku}" มีตัวอักษรที่ไม่ถูกต้อง (ไม่อนุญาต: / \\ < > # % { } | ^ ~ [ ] \` และช่องว่าง)`);
+      }
+      
+      // Check for very long SKUs
+      if (providedSku.length > 100) {
+        errors.push(`รหัสสินค้า "${providedSku}" ยาวเกินไป (ไม่เกิน 100 ตัวอักษร)`);
+      }
+    }
+
     // Validate warehouse exists (if provided)
     const warehouseName = excelRow['คลังสินค้า']?.toString().trim();
     if (warehouseName && !warehouses.find(w => w.warehouse_name === warehouseName)) {
@@ -381,6 +396,9 @@ export default function ImportProductsFromExcel({ onImportSuccess, onClose }: Im
                 <div className="text-sm text-gray-500 dark:text-gray-400">
                   <p>คอลัมน์ที่จำเป็น: #, ชื่อสินค้า</p>
                   <p>คอลัมน์เสริม: รหัสสินค้า, หมวดหมู่, จำนวนพร้อมขาย, คลังสินค้า, ราคาขาย, ราคาซื้อ, หน่วยสินค้า, Barcode</p>
+                  <p className="text-orange-600 dark:text-orange-400 font-medium">
+                    หมายเหตุ: รหัสสินค้าต้องไม่มี / \ &lt; &gt; # % {`{ } | ^ ~ [ ]`} ` และช่องว่าง
+                  </p>
                 </div>
               </div>
 

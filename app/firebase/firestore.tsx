@@ -284,7 +284,7 @@ export async function getProductWarehousePaginated(lastDoc: any = null, pageSize
 }
 
 // Function to sanitize SKU for use as Firebase document ID
-function sanitizeSKUForDocId(sku: string): string {
+export function sanitizeSKUForDocId(sku: string): string {
   // Replace characters that are not allowed in Firebase document IDs
   // Forward slashes, backslashes, and other special characters
   return sku.replace(/[\/\\]/g, '_').replace(/[^\w\-_.~]/g, '_');
