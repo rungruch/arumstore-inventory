@@ -1019,7 +1019,7 @@ export default function salesPage() {
                               }) : "-"}
                             </p>
                             <p><span className="font-semibold text-gray-900 dark:text-gray-100">ลูกค้า:</span> {data.client_name}</p>
-                            <p><span className="font-semibold text-gray-900 dark:text-gray-100">มูลค่า:</span> {data.total_amount} บาท</p>
+                            <p><span className="font-semibold text-gray-900 dark:text-gray-100">มูลค่า:</span> {data.total_amount.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} บาท</p>
                             <p><span className="font-semibold text-gray-900 dark:text-gray-100">ช่องทางขาย:</span> {data.sell_method}</p>
                             
                             {data.payment_method && (
@@ -1073,7 +1073,7 @@ export default function salesPage() {
                       {data.client_name}
                     </NavigationLink>
                   </td>
-                  <td className="p-2 flex-1 font-mono">{data.total_amount.toLocaleString()}</td>
+                  <td className="p-2 flex-1 font-mono">{data.total_amount.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                     <td className="p-2">
                     <div className="relative" style={{ width: "120px" }}>
                       <select
@@ -1279,7 +1279,7 @@ export default function salesPage() {
                           <span className="text-orange-600 dark:text-orange-400 font-medium">รอคืนเงิน</span>
                         </div>
                         <div className="text-xs text-orange-500 dark:text-orange-400 mt-1">
-                          {data.payment_details?.payment_amount ? `฿${data.payment_details.payment_amount.toLocaleString()}` : ''}
+                          {data.payment_details?.payment_amount ? `฿${data.payment_details.payment_amount.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : ''}
                         </div>
                       </div>
                     )}
