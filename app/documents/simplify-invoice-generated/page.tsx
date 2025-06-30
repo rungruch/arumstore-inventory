@@ -115,7 +115,7 @@ export default function DocumentAutoDownload(): JSX.Element {
           orderInfo: {
             date: formattedDate,
             orderNumber: transactionData.transaction_id || '',
-            titleDocument: "ใบกำกับภาษี/ใบเสร็จรับเงิน",
+            titleDocument: "ใบแจ้งหนี้",
             documentType: "ต้นฉบับ",
             documentNote: "",
             paymentMethod: transactionData.payment_method || 'เงินสด',
