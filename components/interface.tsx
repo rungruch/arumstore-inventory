@@ -112,6 +112,7 @@ export interface StoreInfo {
     total_discount?: number;
     shipping_cost?: number;
     payment_method?: string;
+    notes?: string;
   }
 
   export interface newTransactionItem {
