@@ -117,7 +117,7 @@ export default function DocumentAutoDownload(): JSX.Element {
             orderNumber: transactionData.transaction_id || '',
             titleDocument: "ใบแจ้งหนี้",
             documentType: "ต้นฉบับ",
-            documentNote: "",
+            documentNote: transactionData.notes || "",
             paymentMethod: transactionData.payment_method || 'เงินสด',
             receiverSignatureEnabled: false,
             senderSignatureEnabled: false,

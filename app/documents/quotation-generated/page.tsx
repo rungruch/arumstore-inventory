@@ -103,7 +103,6 @@ export default function DocumentAutoDownload(): JSX.Element {
           // Use fallback values silently
         }
 
-
         // Prepare complete document data
         const documentData: DocumentData = {
           storeInfo: {
@@ -129,7 +128,7 @@ export default function DocumentAutoDownload(): JSX.Element {
             orderNumber: transactionData.transaction_id || '',
             titleDocument: "ใบเสนอราคา",
             documentType: "",
-            documentNote: "",
+            documentNote: transactionData.notes || "ขอบคุณที่ใช้บริการของเรา",
             paymentMethod: transactionData.payment_method || 'เงินสด',
             receiverSignatureEnabled: false,
             senderSignatureEnabled: false,
