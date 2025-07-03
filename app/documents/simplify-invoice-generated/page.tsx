@@ -138,18 +138,18 @@ export default function DocumentAutoDownload(): JSX.Element {
             paymentDate: formattedDate,
             paymentMethod: transactionData.payment_method || 'เงินสด',
             paymentReference: '',
-            paymentAmount: transactionData.total_amount || 0,
+            paymentAmount: parseFloat((transactionData.total_amount || 0).toFixed(2)),
           },
           items: products,
           totals: {
             textTotal: "บาท",
-            rawTotal: rawtotalAmount || 0,
-            discount: transactionData.total_discount || 0,
-            total_amount: transactionData.total_amount || 0,
-            total_amount_no_vat: transactionData.total_amount_no_vat || 0,
-            total_vat: transactionData.total_vat || 0,
-            shipping_cost: transactionData.shipping_cost || 0,
-            thaiTotal_amount: bahttext(transactionData.total_amount || 0)
+            rawTotal: parseFloat((rawtotalAmount || 0).toFixed(2)),
+            discount: parseFloat((transactionData.total_discount || 0).toFixed(2)),
+            total_amount: parseFloat((transactionData.total_amount || 0).toFixed(2)),
+            total_amount_no_vat: parseFloat((transactionData.total_amount_no_vat || 0).toFixed(2)),
+            total_vat: parseFloat((transactionData.total_vat || 0).toFixed(2)),
+            shipping_cost: parseFloat((transactionData.shipping_cost || 0).toFixed(2)),
+            thaiTotal_amount: bahttext(parseFloat((transactionData.total_amount || 0).toFixed(2)))
           }
         };
 
