@@ -7,8 +7,10 @@ import ProtectedRoute from '@/components/ProtectedRoute';
 import UserAnalyticsDashboard from '@/components/UserAnalyticsDashboard';
 import { getSalesSummaryWithBusinessLogic, RevisedUserSalesSummary } from '@/app/firebase/firestoreStatsRevised';
 import { getCachedActivityLogs } from '@/app/firebase/firestoreActivityCache';
+import { getSellTransactionsByCreatedBy } from '@/app/firebase/firestore';
 import { cleanupOldActivityLogs2Months, getOldActivityLogsCount2Months } from '@/lib/activity-cleanup';
-import { User, Filter, Calendar, Activity, Clock, Monitor, BarChart3, ShoppingCart, DollarSign, Download, Trash2 } from 'lucide-react';
+import { OrderStatus, OrderStatusDisplay, PaymentStatus, PaymentStatusDisplay } from '@/app/firebase/enum';
+import { User, Filter, Calendar, Activity, Clock, Monitor, BarChart3, ShoppingCart, DollarSign, Download, Trash2, X } from 'lucide-react';
 import * as XLSX from 'xlsx';
 
 interface ActivityLog {
@@ -38,6 +40,25 @@ interface UserSummary {
   interactions: number;
 }
 
+interface TransactionDetails {
+  id: string;
+  transaction_id: string;
+  client_name: string;
+  client_tel?: string;
+  client_email?: string;
+  client_address?: string;
+  total_amount: number;
+  payment_status: string;
+  created_date: any;
+  sell_method: string;
+  items: Array<{
+    name: string;
+    quantity: number;
+    price: number;
+    subtotal: number;
+  }>;
+}
+
 export default function UserTrackingPage() {
   const { currentUser, loading } = useAuth();
   const [activityLogs, setActivityLogs] = useState<ActivityLog[]>([]);
@@ -50,6 +71,12 @@ const [dateRange, setDateRange] = useState({
   start: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000 + 7 * 60 * 60 * 1000).toISOString().split('T')[0], // Last 1 day in BKK time
   end: new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().split('T')[0] // Current date in BKK time
 });
+  
+  // User transactions modal state
+  const [selectedUserForTransactions, setSelectedUserForTransactions] = useState<string | null>(null);
+  const [userTransactions, setUserTransactions] = useState<TransactionDetails[]>([]);
+  const [isLoadingTransactions, setIsLoadingTransactions] = useState(false);
+  const [showTransactionsModal, setShowTransactionsModal] = useState(false);
   const [activityType, setActivityType] = useState<string>('');
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -263,6 +290,57 @@ const [dateRange, setDateRange] = useState({
     }
   };
 
+  // Function to fetch user transactions
+  const fetchUserTransactions = async (userId: string) => {
+    if (!userId) return;
+
+    setIsLoadingTransactions(true);
+    try {
+      const startDate = new Date(dateRange.start);
+      const endDate = new Date(dateRange.end);
+      endDate.setHours(23, 59, 59, 999);
+
+      // Get all transactions for the user by userId (created_by field)
+      const allTransactions = await getSellTransactionsByCreatedBy(userId, startDate, endDate);
+      
+      // Map to our interface format
+      const mappedTransactions: TransactionDetails[] = allTransactions.map((transaction: any) => ({
+        id: transaction.id,
+        transaction_id: transaction.transaction_id,
+        client_name: transaction.client_name,
+        client_tel: transaction.client_tel,
+        client_email: transaction.client_email,
+        client_address: transaction.client_address,
+        total_amount: transaction.total_amount || 0,
+        payment_status: transaction.payment_status,
+        created_date: transaction.created_date,
+        sell_method: transaction.sell_method,
+        items: transaction.items || []
+      }));
+
+      setUserTransactions(mappedTransactions);
+    } catch (error) {
+      console.error('Error fetching user transactions:', error);
+      setUserTransactions([]);
+    } finally {
+      setIsLoadingTransactions(false);
+    }
+  };
+
+  // Handle clicking on user name to show transactions
+  const handleUserNameClick = async (userId: string, displayName: string) => {
+    setSelectedUserForTransactions(displayName);
+    setShowTransactionsModal(true);
+    await fetchUserTransactions(userId);
+  };
+
+  // Close transactions modal
+  const closeTransactionsModal = () => {
+    setShowTransactionsModal(false);
+    setSelectedUserForTransactions(null);
+    setUserTransactions([]);
+  };
+
   const fetchData = async () => {
     if (!currentUser?.uid) return;
     
@@ -454,6 +532,56 @@ const [dateRange, setDateRange] = useState({
         return <Activity className="h-4 w-4" />;
       default:
         return <Clock className="h-4 w-4" />;
+    }
+  };
+
+  // Helper function to get order status display
+  const getOrderStatusDisplay = (status: string) => {
+    switch (status) {
+      case OrderStatus.PENDING:
+        return OrderStatusDisplay.PENDING;
+      case OrderStatus.APPROVED:
+        return OrderStatusDisplay.APPROVED;
+      case OrderStatus.SHIPPING:
+        return OrderStatusDisplay.SHIPPING;
+      case OrderStatus.CANCELLED:
+        return OrderStatusDisplay.CANCELLED;
+      default:
+        return status;
+    }
+  };
+
+  // Helper function to get payment status display
+  const getPaymentStatusDisplay = (status: string) => {
+    switch (status) {
+      case PaymentStatus.PENDING:
+        return PaymentStatusDisplay.NONE;
+      case PaymentStatus.COMPLETED:
+        return PaymentStatusDisplay.PAID;
+      case PaymentStatus.PENDING_REFUND:
+        return PaymentStatusDisplay.PENDING_REFUND;
+      case PaymentStatus.REFUNDED:
+        return PaymentStatusDisplay.REFUNDED;
+      default:
+        return status;
+    }
+  };
+
+  // Helper function to get status color class
+  const getStatusColorClass = (status: string) => {
+    switch (status) {
+      case PaymentStatus.COMPLETED:
+      case 'PAID':
+        return 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200';
+      case PaymentStatus.PENDING:
+      case 'NONE':
+        return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200';
+      case PaymentStatus.PENDING_REFUND:
+        return 'bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200';
+      case PaymentStatus.REFUNDED:
+        return 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200';
+      default:
+        return 'bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-200';
     }
   };
 
@@ -1299,7 +1427,13 @@ const [dateRange, setDateRange] = useState({
                           <td className="px-6 py-4 whitespace-nowrap">
                             <div>
                               <div className={`text-sm font-medium ${userData.isActive ? 'text-gray-900 dark:text-white' : 'text-red-600 dark:text-red-400'}`}>
-                                {userData.displayName || 'Unknown User'}
+                                <button
+                                  onClick={() => handleUserNameClick(userData.userId, userData.displayName)}
+                                  className="hover:underline cursor-pointer text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 transition-colors"
+                                  title="คลิกเพื่อดูรายการขายทั้งหมด"
+                                >
+                                  {userData.displayName || 'Unknown User'}
+                                </button>
                                 {!userData.isActive && (
                                   <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200">
                                     ไม่พบผู้ใช้
@@ -1395,6 +1529,150 @@ const [dateRange, setDateRange] = useState({
                     </tfoot>
                   )}
                 </table>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* User Transactions Modal */}
+        {showTransactionsModal && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+            <div className="bg-white dark:bg-gray-800 rounded-lg max-w-6xl w-full max-h-[90vh] overflow-hidden">
+              {/* Modal Header */}
+              <div className="p-6 border-b dark:border-gray-700 flex justify-between items-center">
+                <div>
+                  <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+                    รายการขายของ: {selectedUserForTransactions}
+                  </h3>
+                  <p className="text-sm text-gray-600 dark:text-gray-400">
+                    ช่วงวันที่: {new Date(dateRange.start).toLocaleDateString('th-TH')} - {new Date(dateRange.end).toLocaleDateString('th-TH')}
+                  </p>
+                </div>
+                <button
+                  onClick={closeTransactionsModal}
+                  className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors"
+                >
+                  <X className="w-6 h-6" />
+                </button>
+              </div>
+
+              {/* Modal Content */}
+              <div className="p-6 overflow-auto max-h-[calc(90vh-8rem)]">
+                {isLoadingTransactions ? (
+                  <div className="flex items-center justify-center py-12">
+                    <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-blue-500"></div>
+                    <span className="ml-3 text-gray-600 dark:text-gray-400">กำลังโหลดรายการขาย...</span>
+                  </div>
+                ) : userTransactions.length === 0 ? (
+                  <div className="text-center py-12">
+                    <div className="text-gray-500 dark:text-gray-400">
+                      <ShoppingCart className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                      <p>ไม่พบรายการขายในช่วงเวลาที่เลือก</p>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {/* Summary Header */}
+                    <div className="bg-blue-50 dark:bg-blue-900/20 rounded-lg p-4">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <h4 className="font-medium text-blue-900 dark:text-blue-100">
+                            สรุปรายการขายทั้งหมด
+                          </h4>
+                          <p className="text-sm text-blue-700 dark:text-blue-300">
+                            จำนวน: {userTransactions.length} รายการ
+                          </p>
+                        </div>
+                        <div className="text-right">
+                          <p className="text-sm text-blue-700 dark:text-blue-300">ยอดรวม</p>
+                          <p className="text-lg font-bold text-blue-900 dark:text-blue-100">
+                            {formatCurrency(userTransactions.reduce((sum, tx) => sum + tx.total_amount, 0))}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Transaction Table */}
+                    <div className="bg-white dark:bg-gray-800 rounded-lg border">
+                      <div className="overflow-x-auto">
+                        <table className="w-full">
+                          <thead className="bg-gray-50 dark:bg-gray-700">
+                            <tr>
+                              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider dark:text-gray-300">
+                                รหัสรายการ
+                              </th>
+                              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider dark:text-gray-300">
+                                ชื่อลูกค้า
+                              </th>
+                              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider dark:text-gray-300">
+                                วันที่
+                              </th>
+                              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider dark:text-gray-300">
+                                ยอดเงิน
+                              </th>
+                              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider dark:text-gray-300">
+                                สถานะ
+                              </th>
+                              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider dark:text-gray-300">
+                                ช่องทางขาย
+                              </th>
+                            </tr>
+                          </thead>
+                          <tbody className="bg-white divide-y divide-gray-200 dark:bg-gray-800 dark:divide-gray-700">
+                            {userTransactions.map((transaction) => (
+                              <tr key={transaction.id} className="hover:bg-gray-50 dark:hover:bg-gray-700">
+                                <td className="px-4 py-3 text-sm font-mono text-blue-600 dark:text-blue-400">
+                                  {transaction.transaction_id}
+                                </td>
+                                <td className="px-4 py-3 text-sm text-gray-900 dark:text-white">
+                                  <div>
+                                    <p className="font-medium">{transaction.client_name}</p>
+                                    {transaction.client_tel && (
+                                      <p className="text-xs text-gray-500 dark:text-gray-400">
+                                        {transaction.client_tel}
+                                      </p>
+                                    )}
+                                  </div>
+                                </td>
+                                <td className="px-4 py-3 text-sm text-gray-900 dark:text-white">
+                                  {transaction.created_date?.toDate ? 
+                                    new Date(transaction.created_date.toDate()).toLocaleDateString('th-TH') : 
+                                    new Date(transaction.created_date).toLocaleDateString('th-TH')
+                                  }
+                                </td>
+                                <td className="px-4 py-3 text-sm font-medium text-green-600 dark:text-green-400">
+                                  {formatCurrency(transaction.total_amount)}
+                                </td>
+                                <td className="px-4 py-3 text-sm">
+                                  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                                    getStatusColorClass(transaction.payment_status)
+                                  }`}>
+                                    {getPaymentStatusDisplay(transaction.payment_status)}
+                                  </span>
+                                </td>
+                                <td className="px-4 py-3 text-sm text-gray-900 dark:text-white">
+                                  {transaction.sell_method}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Modal Footer */}
+              <div className="p-4 border-t dark:border-gray-700 bg-gray-50 dark:bg-gray-700">
+                <div className="flex justify-end">
+                  <button
+                    onClick={closeTransactionsModal}
+                    className="px-4 py-2 bg-gray-600 hover:bg-gray-700 text-white rounded-md transition-colors"
+                  >
+                    ปิด
+                  </button>
+                </div>
               </div>
             </div>
           </div>

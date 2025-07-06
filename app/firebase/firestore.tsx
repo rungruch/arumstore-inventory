@@ -724,6 +724,41 @@ export async function deleteSellTransaction(transaction_id: string, permanently:
   }
 }
 
+// Get sell transactions by user who created them
+export async function getSellTransactionsByCreatedBy(createdBy: string, startDate?: Date, endDate?: Date) {
+  try {
+    let conditions = [
+      where("transaction_type", "==", TransactionType.SELL),
+      where("created_by", "==", createdBy)
+    ];
+
+    // Add date range conditions if provided
+    if (startDate) {
+      conditions.push(where("created_date", ">=", startDate));
+    }
+    if (endDate) {
+      conditions.push(where("created_date", "<=", endDate));
+    }
+
+    const q = query(
+      collection(db, 'transactions'),
+      ...conditions,
+      orderBy('created_date', 'desc')
+    );
+
+    const querySnapshot = await getDocs(q);
+
+    // Map the results
+    return querySnapshot.docs.map((doc) => ({
+      id: doc.id,
+      ...doc.data()
+    }));
+  } catch (error) {
+    console.error("Error fetching transactions by created_by:", error);
+    throw error;
+  }
+}
+
 
 export async function getProductCategory() {
   try {
