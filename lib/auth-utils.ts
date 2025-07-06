@@ -98,6 +98,11 @@ export async function trackUserActivity(
   metadata: any = {}
 ): Promise<void> {
   try {
+    // Validate inputs
+    if (!uid || typeof uid !== 'string') {
+      return;
+    }
+    
     // Update the user document with the latest activity timestamp
     await setDoc(doc(db, 'users', uid), {
       lastActive: serverTimestamp(),
@@ -138,5 +143,6 @@ export async function trackUserActivity(
     
   } catch (error) {
     console.warn('Failed to track user activity for:', uid, error);
+    // Silently handle the error to prevent uncaught promise rejections
   }
 }

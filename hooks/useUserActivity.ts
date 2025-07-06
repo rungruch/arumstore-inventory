@@ -127,15 +127,22 @@ export function useUserActivity(options: UseUserActivityOptions = {}) {
     
     // Use requestIdleCallback for better performance if available
     const executeTracking = () => {
-      trackUserActivity(
-        user.uid,
-        activityType,
-        {
-          page: typeof window !== 'undefined' ? window.location.pathname : '',
-          timestamp: now,
-          interval_used: interval // Track which interval was used for debugging
-        }
-      );
+      try {
+        trackUserActivity(
+          user.uid,
+          activityType,
+          {
+            page: typeof window !== 'undefined' ? window.location.pathname : '',
+            timestamp: now,
+            interval_used: interval // Track which interval was used for debugging
+          }
+        ).catch((error) => {
+          // Silently handle tracking errors to prevent uncaught promise rejections
+          console.warn('Activity tracking failed:', error);
+        });
+      } catch (error) {
+        console.warn('Activity tracking setup failed:', error);
+      }
     };
 
     if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {

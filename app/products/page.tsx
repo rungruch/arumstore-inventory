@@ -124,7 +124,10 @@ export default function ProductPage() {
       }
     };
     
-    loadAllProducts();
+    loadAllProducts().catch((error) => {
+      console.error("Failed to load products:", error);
+      setLoading(false);
+    });
   }, [trigger]); // Reload when trigger changes (after add/delete/import)
 
   // Reset to first page when search changes
