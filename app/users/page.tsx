@@ -1,8 +1,7 @@
 "use client";
 import { useState, useEffect } from 'react';
-import { collection, getDocs, doc, updateDoc, deleteDoc } from "firebase/firestore";
-import { db } from '@/app/firebase/clientApp';
-import { User } from '@/app/firebase/interfaces';
+import { doc, updateDoc, deleteDoc } from "firebase/firestore";
+import { db, User, getAllUsers, deleteUser } from '@/app/firebase';
 import AddUserPopup from '@/components/AddNewUser';
 import Modal from '@/components/modal';
 import { ModalTitle } from '@/components/enum';
@@ -29,12 +28,7 @@ export default function UsersPage() {
   const fetchUsers = async () => {
     try {
       setLoading(true);
-      const userCollection = collection(db, 'users');
-      const userSnapshot = await getDocs(userCollection);
-      const userList = userSnapshot.docs.map(doc => ({
-        ...doc.data(),
-        uid: doc.id
-      } as User));
+      const userList = await getAllUsers();
       setUsers(userList);
     } catch (error) {
       console.error("Error fetching users:", error);
@@ -62,7 +56,7 @@ export default function UsersPage() {
     if (!modalState.userId) return;
     
     try {
-      await deleteDoc(doc(db, 'users', modalState.userId));
+      await deleteUser(modalState.userId, true); // Hard delete
       setUsers(prevUsers => prevUsers.filter(user => user.uid !== modalState.userId));
       setModalState({
         isOpen: true,

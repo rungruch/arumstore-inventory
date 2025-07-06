@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/app/contexts/AuthContext';
+import { getUsersForSelection } from '@/app/firebase';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import UserAnalyticsDashboard from '@/components/UserAnalyticsDashboard';
 import { getSalesSummaryWithBusinessLogic, RevisedUserSalesSummary } from '@/app/firebase/firestoreStatsRevised';
@@ -41,6 +42,7 @@ export default function UserTrackingPage() {
   const { currentUser, loading } = useAuth();
   const [activityLogs, setActivityLogs] = useState<ActivityLog[]>([]);
   const [allActivityLogs, setAllActivityLogs] = useState<ActivityLog[]>([]); // Store unfiltered logs for user list
+  const [allUsers, setAllUsers] = useState<{userId: string, displayName: string, email: string}[]>([]); // Store all users from system
   const [userSummaries, setUserSummaries] = useState<UserSummary[]>([]);
   const [salesSummaries, setSalesSummaries] = useState<RevisedUserSalesSummary[]>([]);
   const [selectedUser, setSelectedUser] = useState<string>('');
@@ -79,6 +81,11 @@ const [dateRange, setDateRange] = useState({
     lastCleanupResult: null,
     error: null
   });
+
+  useEffect(() => {
+    // Fetch all users from the system on component mount
+    fetchAllUsers();
+  }, [currentUser?.uid]);
 
   useEffect(() => {
     // Debounce data fetching to avoid excessive API calls
@@ -246,6 +253,16 @@ const [dateRange, setDateRange] = useState({
     }
   };
 
+  // Function to fetch all users from the system
+  const fetchAllUsers = async () => {
+    try {
+      const userList = await getUsersForSelection();
+      setAllUsers(userList);
+    } catch (error) {
+      console.error("Error fetching all users:", error);
+    }
+  };
+
   const fetchData = async () => {
     if (!currentUser?.uid) return;
     
@@ -283,6 +300,7 @@ const [dateRange, setDateRange] = useState({
 
       // Filter by selected user display name if specified
       let filteredLogs = logs;
+      console.log(filteredLogs)
       if (selectedUser) {
         filteredLogs = logs.filter(log => {
           // Use the same logic as getUniqueUsers to ensure consistency
@@ -441,18 +459,8 @@ const [dateRange, setDateRange] = useState({
 
   // Helper functions for getting unique users and activity types
   const getUniqueUsers = () => {
-    const users = new Map();
-    allActivityLogs.forEach(log => {
-      const displayName = log.displayName || log.email || log.userId;
-      if (!users.has(displayName)) {
-        users.set(displayName, {
-          userId: log.userId,
-          displayName: displayName,
-          email: log.email
-        });
-      }
-    });
-    return Array.from(users.values()).sort((a, b) => a.displayName.localeCompare(b.displayName));
+    // Return all users from the system, not just from activity logs
+    return allUsers.sort((a, b) => a.displayName.localeCompare(b.displayName));
   };
 
   const getUniqueActivityTypes = () => {
@@ -1177,7 +1185,7 @@ const [dateRange, setDateRange] = useState({
                   <div>
                     <h2 className="text-lg font-semibold">สรุปยอดขายตามพนักงาน</h2>
                     <p className="text-sm text-gray-600 dark:text-gray-400">
-                      จำนวน {salesSummaries.length} พนักงาน อิงจากรายการขายที่สร้าง
+                      จำนวน {allUsers.length} ผู้ใช้งาน (รวมผู้ใช้ที่ถูกลบแล้วแต่ยังมีข้อมูลยอดขาย)
                     </p>
                   </div>
                   <button
@@ -1227,62 +1235,124 @@ const [dateRange, setDateRange] = useState({
                     </tr>
                   </thead>
                   <tbody className="bg-white divide-y divide-gray-200 dark:bg-gray-800 dark:divide-gray-700">
-                    {salesSummaries.length === 0 ? (
-                      <tr>
-                        <td colSpan={9} className="px-6 py-4 text-center text-sm text-gray-500 dark:text-gray-400">
-                          ไม่พบข้อมูลยอดขาย
-                        </td>
-                      </tr>
-                    ) : (
-                      salesSummaries.map((summary) => (
-                        <tr key={summary.userId} className="hover:bg-gray-50 dark:hover:bg-gray-700">
+                    {(() => {
+                      // Create a comprehensive user list that includes both active users and users with sales data
+                      const userMap = new Map();
+                      
+                      // First, add all active users with zero sales data
+                      allUsers.forEach(user => {
+                        userMap.set(user.displayName, {
+                          userId: user.userId,
+                          displayName: user.displayName,
+                          email: user.email,
+                          isActive: true,
+                          confirmedRevenue: 0,
+                          pendingRevenue: 0,
+                          totalOrderCount: 0,
+                          pendingOrderCount: 0,
+                          approvedOrderCount: 0,
+                          shippingOrderCount: 0,
+                          approvedRevenue: 0,
+                          shippingRevenue: 0,
+                          avgOrderValue: 0
+                        });
+                      });
+                      
+                      // Then, merge in sales data (this will update existing users and add deleted users)
+                      salesSummaries.forEach(salesData => {
+                        const existingUser = userMap.get(salesData.displayName);
+                        if (existingUser) {
+                          // Update existing active user with sales data
+                          Object.assign(existingUser, salesData, { isActive: true });
+                        } else {
+                          // Add deleted user with sales data
+                          userMap.set(salesData.displayName, {
+                            ...salesData,
+                            isActive: false,
+                            email: '', // Sales data might not have email field
+                            displayName: salesData.displayName || `Deleted User (${salesData.userId})`
+                          });
+                        }
+                      });
+                      
+                      // Convert to array and sort (active users first, then by name)
+                      const finalUserList = Array.from(userMap.values()).sort((a, b) => {
+                        // Active users first
+                        if (a.isActive && !b.isActive) return -1;
+                        if (!a.isActive && b.isActive) return 1;
+                        // Then by display name
+                        return a.displayName.localeCompare(b.displayName);
+                      });
+                      
+                      if (finalUserList.length === 0) {
+                        return (
+                          <tr>
+                            <td colSpan={10} className="px-6 py-4 text-center text-sm text-gray-500 dark:text-gray-400">
+                              ไม่พบข้อมูลผู้ใช้งาน
+                            </td>
+                          </tr>
+                        );
+                      }
+                      
+                      return finalUserList.map((userData) => (
+                        <tr key={userData.displayName || userData.userId} className={`hover:bg-gray-50 dark:hover:bg-gray-700 ${!userData.isActive ? 'bg-red-50 dark:bg-red-900/20' : ''}`}>
                           <td className="px-6 py-4 whitespace-nowrap">
                             <div>
-                              <div className="text-sm font-medium text-gray-900 dark:text-white">
-                                {summary.displayName || 'Unknown User'}
+                              <div className={`text-sm font-medium ${userData.isActive ? 'text-gray-900 dark:text-white' : 'text-red-600 dark:text-red-400'}`}>
+                                {userData.displayName || 'Unknown User'}
+                                {!userData.isActive && (
+                                  <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200">
+                                    ไม่พบผู้ใช้
+                                  </span>
+                                )}
                               </div>
+                              {userData.email && (
+                                <div className="text-xs text-gray-500 dark:text-gray-400">
+                                  {userData.email}
+                                </div>
+                              )}
                             </div>
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium text-green-600 dark:text-green-400">
-                            {formatCurrency(summary.confirmedRevenue)}
+                            {formatCurrency(userData.confirmedRevenue)}
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium text-yellow-600 dark:text-yellow-400">
-                            {formatCurrency(summary.pendingRevenue)}
+                            {formatCurrency(userData.pendingRevenue)}
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-center text-sm text-gray-900 dark:text-white">
                             <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200">
-                              {summary.totalOrderCount}
+                              {userData.totalOrderCount}
                             </span>
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-center text-sm text-gray-900 dark:text-white">
                             <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200">
-                              {summary.pendingOrderCount}
+                              {userData.pendingOrderCount}
                             </span>
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-center text-sm text-gray-900 dark:text-white">
                             <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">
-                              {summary.approvedOrderCount}
+                              {userData.approvedOrderCount}
                             </span>
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-center text-sm text-gray-900 dark:text-white">
                             <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200">
-                              {summary.shippingOrderCount}
+                              {userData.shippingOrderCount}
                             </span>
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium text-green-600 dark:text-green-400">
-                            {formatCurrency(summary.approvedRevenue)}
+                            {formatCurrency(userData.approvedRevenue)}
                             <div className="text-xs text-gray-500 dark:text-gray-400">APPROVED</div>
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium text-purple-600 dark:text-purple-400">
-                            {formatCurrency(summary.shippingRevenue)}
+                            {formatCurrency(userData.shippingRevenue)}
                             <div className="text-xs text-gray-500 dark:text-gray-400">SHIPPING</div>
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-right text-sm text-gray-900 dark:text-white">
-                            {formatCurrency(summary.avgOrderValue)}
+                            {formatCurrency(userData.avgOrderValue)}
                           </td>
                         </tr>
-                      ))
-                    )}
+                      ));
+                    })()}
                   </tbody>
                   {salesSummaries.length > 0 && (
                     <tfoot className="bg-gray-50 dark:bg-gray-700">

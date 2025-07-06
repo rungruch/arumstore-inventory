@@ -1,9 +1,8 @@
 "use client";
 import { useState, useEffect } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { doc, getDoc, updateDoc } from "firebase/firestore";
-import { db } from '@/app/firebase/clientApp';
-import { User } from '@/app/firebase/interfaces';
+import { updateDoc, doc } from "firebase/firestore";
+import { db, User, getUserById, updateUser } from '@/app/firebase';
 import Modal from '@/components/modal';
 import { ModalTitle } from '@/components/enum';
 import { getPermissionModulesAndActions } from '@/lib/menu-list';
@@ -35,10 +34,10 @@ export default function EditUserPage() {
   const fetchUserData = async () => {
     try {
       setLoading(true);
-      const userDoc = await getDoc(doc(db, 'users', userId));
+      const userData = await getUserById(userId);
       
-      if (userDoc.exists()) {
-        setUserData(userDoc.data() as User);
+      if (userData) {
+        setUserData(userData);
       } else {
         setModalState({
           isOpen: true,
@@ -92,11 +91,10 @@ export default function EditUserPage() {
     try {
       setSaving(true);
       
-      await updateDoc(doc(db, 'users', userId), {
+      await updateUser(userId, {
         displayName: userData.displayName,
         role: userData.role,
-        permissions: userData.permissions,
-        updated_date: new Date()
+        permissions: userData.permissions
       });
       
       setModalState({

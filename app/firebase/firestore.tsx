@@ -1,3 +1,18 @@
+/**
+ * Firestore Database Operations
+ * 
+ * This file contains general Firestore operations for products, transactions, categories, etc.
+ * 
+ * For user-specific operations, see: ./firestoreUsers.tsx
+ * - getAllUsers()
+ * - getUsersForSelection()
+ * - getUserById()
+ * - updateUser()
+ * - deleteUser()
+ * - searchUsers()
+ * - etc.
+ */
+
 import {
   collection,
   onSnapshot,
