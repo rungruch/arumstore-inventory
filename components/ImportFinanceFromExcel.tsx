@@ -108,38 +108,191 @@ export default function ImportFinanceFromExcel({ transactionType, onImportSucces
     const dateStr = dateValue.toString().trim();
     if (!dateStr) return null;
 
-    // Try multiple date formats
+    console.log(`Parsing date: "${dateStr}"`); // Debug log
+
+    // Helper function to try parsing as DD/MM/YYYY format
+    const tryParseAsDDMMYYYY = (day: number, month: number, year: number, hours = 0, minutes = 0, seconds = 0): Date | null => {
+      // Validate day and month ranges for DD/MM/YYYY
+      if (day >= 1 && day <= 31 && month >= 1 && month <= 12) {
+        const parsed = new Date(year, month - 1, day, hours, minutes, seconds);
+        // Check if the date is valid (e.g., not Feb 30th)
+        if (parsed.getFullYear() === year && parsed.getMonth() === month - 1 && parsed.getDate() === day) {
+          return parsed;
+        }
+      }
+      return null;
+    };
+
+    // Try multiple date formats (with and without time)
     const formats = [
+      // DD/MM/YYYY HH:mm:ss or D/M/YYYY HH:mm:ss
+      /^(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{1,2}):(\d{1,2})$/,
+      // DD/MM/YYYY HH:mm or D/M/YYYY HH:mm
+      /^(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{1,2})$/,
       // DD/MM/YYYY or D/M/YYYY
       /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/,
+      // DD-MM-YYYY HH:mm:ss or D-M-YYYY HH:mm:ss
+      /^(\d{1,2})-(\d{1,2})-(\d{4})\s+(\d{1,2}):(\d{1,2}):(\d{1,2})$/,
+      // DD-MM-YYYY HH:mm or D-M-YYYY HH:mm
+      /^(\d{1,2})-(\d{1,2})-(\d{4})\s+(\d{1,2}):(\d{1,2})$/,
       // DD-MM-YYYY or D-M-YYYY  
       /^(\d{1,2})-(\d{1,2})-(\d{4})$/,
+      // YYYY-MM-DD HH:mm:ss
+      /^(\d{4})-(\d{1,2})-(\d{1,2})\s+(\d{1,2}):(\d{1,2}):(\d{1,2})$/,
+      // YYYY-MM-DD HH:mm
+      /^(\d{4})-(\d{1,2})-(\d{1,2})\s+(\d{1,2}):(\d{1,2})$/,
       // YYYY-MM-DD
       /^(\d{4})-(\d{1,2})-(\d{1,2})$/
     ];
 
-    // Try DD/MM/YYYY format first (common in Excel)
-    const ddmmyyyy = dateStr.match(formats[0]);
+    // Try DD/MM/YYYY HH:mm:ss format first
+    const ddmmyyyyhhmss = dateStr.match(formats[0]);
+    if (ddmmyyyyhhmss) {
+      const first = parseInt(ddmmyyyyhhmss[1]);
+      const second = parseInt(ddmmyyyyhhmss[2]);
+      const year = parseInt(ddmmyyyyhhmss[3]);
+      const hours = parseInt(ddmmyyyyhhmss[4]);
+      const minutes = parseInt(ddmmyyyyhhmss[5]);
+      const seconds = parseInt(ddmmyyyyhhmss[6]);
+      
+      // Always try DD/MM/YYYY first (prioritize Thai format)
+      const ddmmResult = tryParseAsDDMMYYYY(first, second, year, hours, minutes, seconds);
+      if (ddmmResult) {
+        console.log(`Parsed "${dateStr}" as DD/MM/YYYY: ${ddmmResult.toLocaleDateString('th-TH')} ${ddmmResult.toLocaleTimeString()}`);
+        return ddmmResult;
+      }
+      
+      // If DD/MM/YYYY fails and first > 12, try MM/DD/YYYY as fallback
+      if (first > 12) {
+        const mmddResult = tryParseAsDDMMYYYY(second, first, year, hours, minutes, seconds);
+        if (mmddResult) return mmddResult;
+      }
+    }
+
+    // Try DD/MM/YYYY HH:mm format
+    const ddmmyyyyhhmm = dateStr.match(formats[1]);
+    if (ddmmyyyyhhmm) {
+      const first = parseInt(ddmmyyyyhhmm[1]);
+      const second = parseInt(ddmmyyyyhhmm[2]);
+      const year = parseInt(ddmmyyyyhhmm[3]);
+      const hours = parseInt(ddmmyyyyhhmm[4]);
+      const minutes = parseInt(ddmmyyyyhhmm[5]);
+      
+      // Always try DD/MM/YYYY first (prioritize Thai format)
+      const ddmmResult = tryParseAsDDMMYYYY(first, second, year, hours, minutes);
+      if (ddmmResult) {
+        console.log(`Parsed "${dateStr}" as DD/MM/YYYY: ${ddmmResult.toLocaleDateString('th-TH')} ${ddmmResult.toLocaleTimeString()}`);
+        return ddmmResult;
+      }
+      
+      // If DD/MM/YYYY fails and first > 12, try MM/DD/YYYY as fallback
+      if (first > 12) {
+        const mmddResult = tryParseAsDDMMYYYY(second, first, year, hours, minutes);
+        if (mmddResult) return mmddResult;
+      }
+    }
+
+    // Try DD/MM/YYYY format
+    const ddmmyyyy = dateStr.match(formats[2]);
     if (ddmmyyyy) {
-      const day = parseInt(ddmmyyyy[1]);
-      const month = parseInt(ddmmyyyy[2]) - 1; // JavaScript months are 0-based
+      const first = parseInt(ddmmyyyy[1]);
+      const second = parseInt(ddmmyyyy[2]);
       const year = parseInt(ddmmyyyy[3]);
-      const parsed = new Date(year, month, day);
-      if (!isNaN(parsed.getTime())) return parsed;
+      
+      // Always try DD/MM/YYYY first (prioritize Thai format)
+      const ddmmResult = tryParseAsDDMMYYYY(first, second, year);
+      if (ddmmResult) {
+        console.log(`Parsed "${dateStr}" as DD/MM/YYYY: ${ddmmResult.toLocaleDateString('th-TH')}`);
+        return ddmmResult;
+      }
+      
+      // If DD/MM/YYYY fails and first > 12, try MM/DD/YYYY as fallback
+      if (first > 12) {
+        const mmddResult = tryParseAsDDMMYYYY(second, first, year);
+        if (mmddResult) return mmddResult;
+      }
+    }
+
+    // Try DD-MM-YYYY HH:mm:ss format
+    const ddmmyyyyhhmss2 = dateStr.match(formats[3]);
+    if (ddmmyyyyhhmss2) {
+      const first = parseInt(ddmmyyyyhhmss2[1]);
+      const second = parseInt(ddmmyyyyhhmss2[2]);
+      const year = parseInt(ddmmyyyyhhmss2[3]);
+      const hours = parseInt(ddmmyyyyhhmss2[4]);
+      const minutes = parseInt(ddmmyyyyhhmss2[5]);
+      const seconds = parseInt(ddmmyyyyhhmss2[6]);
+      
+      const ddmmResult = tryParseAsDDMMYYYY(first, second, year, hours, minutes, seconds);
+      if (ddmmResult) return ddmmResult;
+      
+      if (first > 12) {
+        const mmddResult = tryParseAsDDMMYYYY(second, first, year, hours, minutes, seconds);
+        if (mmddResult) return mmddResult;
+      }
+    }
+
+    // Try DD-MM-YYYY HH:mm format
+    const ddmmyyyyhhmm2 = dateStr.match(formats[4]);
+    if (ddmmyyyyhhmm2) {
+      const first = parseInt(ddmmyyyyhhmm2[1]);
+      const second = parseInt(ddmmyyyyhhmm2[2]);
+      const year = parseInt(ddmmyyyyhhmm2[3]);
+      const hours = parseInt(ddmmyyyyhhmm2[4]);
+      const minutes = parseInt(ddmmyyyyhhmm2[5]);
+      
+      const ddmmResult = tryParseAsDDMMYYYY(first, second, year, hours, minutes);
+      if (ddmmResult) return ddmmResult;
+      
+      if (first > 12) {
+        const mmddResult = tryParseAsDDMMYYYY(second, first, year, hours, minutes);
+        if (mmddResult) return mmddResult;
+      }
     }
 
     // Try DD-MM-YYYY format
-    const ddmmyyyy2 = dateStr.match(formats[1]);
+    const ddmmyyyy2 = dateStr.match(formats[5]);
     if (ddmmyyyy2) {
-      const day = parseInt(ddmmyyyy2[1]);
-      const month = parseInt(ddmmyyyy2[2]) - 1;
+      const first = parseInt(ddmmyyyy2[1]);
+      const second = parseInt(ddmmyyyy2[2]);
       const year = parseInt(ddmmyyyy2[3]);
-      const parsed = new Date(year, month, day);
+      
+      const ddmmResult = tryParseAsDDMMYYYY(first, second, year);
+      if (ddmmResult) return ddmmResult;
+      
+      if (first > 12) {
+        const mmddResult = tryParseAsDDMMYYYY(second, first, year);
+        if (mmddResult) return mmddResult;
+      }
+    }
+
+    // Try YYYY-MM-DD HH:mm:ss format (this is unambiguous)
+    const yyyymmddhhmss = dateStr.match(formats[6]);
+    if (yyyymmddhhmss) {
+      const year = parseInt(yyyymmddhhmss[1]);
+      const month = parseInt(yyyymmddhhmss[2]) - 1;
+      const day = parseInt(yyyymmddhhmss[3]);
+      const hours = parseInt(yyyymmddhhmss[4]);
+      const minutes = parseInt(yyyymmddhhmss[5]);
+      const seconds = parseInt(yyyymmddhhmss[6]);
+      const parsed = new Date(year, month, day, hours, minutes, seconds);
       if (!isNaN(parsed.getTime())) return parsed;
     }
 
-    // Try YYYY-MM-DD format
-    const yyyymmdd = dateStr.match(formats[2]);
+    // Try YYYY-MM-DD HH:mm format (this is unambiguous)
+    const yyyymmddhhmm = dateStr.match(formats[7]);
+    if (yyyymmddhhmm) {
+      const year = parseInt(yyyymmddhhmm[1]);
+      const month = parseInt(yyyymmddhhmm[2]) - 1;
+      const day = parseInt(yyyymmddhhmm[3]);
+      const hours = parseInt(yyyymmddhhmm[4]);
+      const minutes = parseInt(yyyymmddhhmm[5]);
+      const parsed = new Date(year, month, day, hours, minutes);
+      if (!isNaN(parsed.getTime())) return parsed;
+    }
+
+    // Try YYYY-MM-DD format (this is unambiguous)
+    const yyyymmdd = dateStr.match(formats[8]);
     if (yyyymmdd) {
       const year = parseInt(yyyymmdd[1]);
       const month = parseInt(yyyymmdd[2]) - 1;
@@ -176,7 +329,7 @@ export default function ImportFinanceFromExcel({ transactionType, onImportSucces
     if (dateValue) {
       const parsedDate = parseExcelDate(dateValue);
       if (!parsedDate) {
-        errors.push('รูปแบบวันที่ไม่ถูกต้อง (ใช้รูปแบบ DD/MM/YYYY เช่น 31/5/2025)');
+        errors.push('รูปแบบวันที่ไม่ถูกต้อง (ใช้รูปแบบ DD/MM/YYYY หรือ DD/MM/YYYY HH:mm:ss เช่น 12/06/2025 หรือ 12/06/2025 13:45:00)');
       }
     }
 
@@ -211,7 +364,7 @@ export default function ImportFinanceFromExcel({ transactionType, onImportSucces
       total_amount: amount,
       total_amount_no_vat: amount,
       total_vat: 0,
-      notes: `นำเข้าจาก Excel - ${itemName}`,
+      notes: `${itemName}`,
       payment_status: payment_status.COMPLETED,
       payment_deatils: wallet ? {
         payment_method: 'อัตโนมัติ',
@@ -322,6 +475,16 @@ export default function ImportFinanceFromExcel({ transactionType, onImportSucces
       return `${day}/${month}/${year}`;
     };
 
+    const formatDateTime = (date: Date) => {
+      const day = date.getDate();
+      const month = date.getMonth() + 1;
+      const year = date.getFullYear();
+      const hours = date.getHours().toString().padStart(2, '0');
+      const minutes = date.getMinutes().toString().padStart(2, '0');
+      const seconds = date.getSeconds().toString().padStart(2, '0');
+      return `${day}/${month}/${year} ${hours}:${minutes}:${seconds}`;
+    };
+
     const templateData = [
       {
         'วันที่': formatDate(currentDate),
@@ -331,14 +494,14 @@ export default function ImportFinanceFromExcel({ transactionType, onImportSucces
         'จำนวนเงิน': 1000
       },
       {
-        'วันที่': formatDate(new Date(currentDate.getTime() - 24 * 60 * 60 * 1000)), // Yesterday
+        'วันที่': formatDateTime(new Date(currentDate.getTime() - 24 * 60 * 60 * 1000)), // Yesterday with time
         'กระเป๋าเงิน': wallets.length > 1 ? wallets[1].wallet_name : 'ธนาคาร',
         'ประเภท': transactionType === finance_transaction_type.INCOME ? 'รายรับ' : 'รายจ่าย',
         'รายการ': transactionType === finance_transaction_type.INCOME ? 'ค่าบริการ' : 'ค่าเช่า',
         'จำนวนเงิน': 5000
       },
       {
-        'วันที่': '31/5/2025', // Example of the format you mentioned
+        'วันที่': '12/6/2025 13:45:00', // Example with date and time (DD/MM/YYYY format)
         'กระเป๋าเงิน': wallets.length > 0 ? wallets[0].wallet_name : 'เงินสด',
         'ประเภท': transactionType === finance_transaction_type.INCOME ? 'รายรับ' : 'รายจ่าย',
         'รายการ': transactionType === finance_transaction_type.INCOME ? 'ดอกเบี้ย' : 'ค่าไฟฟ้า',
@@ -352,7 +515,7 @@ export default function ImportFinanceFromExcel({ transactionType, onImportSucces
     
     // Set column widths
     const colWidths = [
-      { wch: 12 },  // วันที่
+      { wch: 18 },  // วันที่ (increased width for date-time)
       { wch: 20 },  // กระเป๋าเงิน
       { wch: 15 },  // ประเภท
       { wch: 30 },  // รายการ
@@ -385,7 +548,9 @@ export default function ImportFinanceFromExcel({ transactionType, onImportSucces
                   วันที่, กระเป๋าเงิน, ประเภท, รายการ, จำนวนเงิน
                 </div>
                 <div className="text-xs text-gray-500 dark:text-gray-400 mb-4">
-                  * สถานะจะถูกตั้งเป็น "เสร็จสมบูรณ์" โดยอัตโนมัติ
+                  * สถานะจะถูกตั้งเป็น "เสร็จสมบูรณ์" โดยอัตโนมัติ<br/>
+                  * รูปแบบวันที่รองรับ: DD/MM/YYYY หรือ DD/MM/YYYY HH:mm:ss (เช่น 12/06/2025 หรือ 12/06/2025 13:45:00)<br/>
+                  * ระบบจะตีความรูปแบบเป็น วัน/เดือน/ปี เป็นหลัก (Thai format)
                 </div>
                 <div className="flex flex-col sm:flex-row gap-3 items-center">
                   <input
