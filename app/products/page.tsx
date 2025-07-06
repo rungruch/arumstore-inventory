@@ -245,6 +245,12 @@ export default function ProductPage() {
             >
               นำเข้าจาก Excel
             </button>
+            <NavigationLink
+              href="/products/stock-management"
+              className="text-white py-3 px-4 sm:px-6 rounded-lg bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 dark:from-blue-700 dark:to-blue-800 dark:hover:from-blue-800 dark:hover:to-blue-900 transition-all duration-300 shadow-lg hover:shadow-xl transform hover:scale-105 font-semibold tracking-wide text-sm sm:text-base whitespace-nowrap"
+            >
+              จัดการสต็อก
+            </NavigationLink>
           </div>
         )}
       </div>
