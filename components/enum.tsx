@@ -7,7 +7,7 @@ export enum ModalTitle {
   }
 
 
-  export var province_th = [
+  export const province_th = [
   'กรุงเทพฯ',
   'กระบี่',
   'กาญจนบุรี',
