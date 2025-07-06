@@ -170,6 +170,7 @@ export interface StoreInfo {
     'ภาษีมูลค่าเพิ่ม': number | { f: string };
     'ยอดสุทธิ': number | { f: string };
     'สถานะ': string;
+    'สร้างโดย': string;
   }
 
   export interface ModalState {

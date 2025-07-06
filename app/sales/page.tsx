@@ -438,7 +438,8 @@ export default function salesPage() {
         'ยอดรวม': Number(transaction.total_amount_no_vat.toFixed(2)),
         'ภาษีมูลค่าเพิ่ม': Number(transaction.total_vat.toFixed(2)),
         'ยอดสุทธิ': Number(transaction.total_amount.toFixed(2)),
-        'สถานะ': OrderStatusDisplay[transaction.status as keyof typeof OrderStatusDisplay] || transaction.status
+        'สถานะ': OrderStatusDisplay[transaction.status as keyof typeof OrderStatusDisplay] || transaction.status,
+        'สร้างโดย': transaction.created_by || '-'
       }));
 
       // Create worksheet from data
@@ -457,7 +458,8 @@ export default function salesPage() {
         'ยอดรวม': { f: `SUM(G3:G${totalRows + 1})` },
         'ภาษีมูลค่าเพิ่ม': { f: `SUM(H3:H${totalRows + 1})` },
         'ยอดสุทธิ': { f: `SUM(I3:I${totalRows + 1})` },
-        'สถานะ': ''
+        'สถานะ': '',
+        'สร้างโดย': ''
       });
 
       // Move the table data below
@@ -485,6 +487,7 @@ export default function salesPage() {
         { wch: 15 },
         { wch: 15 },
         { wch: 15 },
+        { wch: 20 },
         { wch: 20 },
       ];
       ws['!cols'] = colWidths;
