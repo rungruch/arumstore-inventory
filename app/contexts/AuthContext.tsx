@@ -9,7 +9,7 @@ import {
 import { doc, getDoc } from 'firebase/firestore';
 import { auth, db } from '@/app/firebase/clientApp';
 import { User } from '@/app/firebase/interfaces';
-import { useRouter, usePathname } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { trackUserActivity, updateLastLogin } from '@/lib/auth-utils';
 
 interface AuthContextType {
@@ -36,7 +36,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [userCache, setUserCache] = useState<Map<string, User>>(new Map());
   const router = useRouter();
-  const pathname = usePathname();
 
   // Function to check if a page is public
   const isPublicPage = (path: string): boolean => {

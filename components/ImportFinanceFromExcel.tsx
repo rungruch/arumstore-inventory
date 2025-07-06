@@ -108,8 +108,6 @@ export default function ImportFinanceFromExcel({ transactionType, onImportSucces
     const dateStr = dateValue.toString().trim();
     if (!dateStr) return null;
 
-    console.log(`Parsing date: "${dateStr}"`); // Debug log
-
     // Helper function to try parsing as DD/MM/YYYY format
     const tryParseAsDDMMYYYY = (day: number, month: number, year: number, hours = 0, minutes = 0, seconds = 0): Date | null => {
       // Validate day and month ranges for DD/MM/YYYY
@@ -158,7 +156,6 @@ export default function ImportFinanceFromExcel({ transactionType, onImportSucces
       // Always try DD/MM/YYYY first (prioritize Thai format)
       const ddmmResult = tryParseAsDDMMYYYY(first, second, year, hours, minutes, seconds);
       if (ddmmResult) {
-        console.log(`Parsed "${dateStr}" as DD/MM/YYYY: ${ddmmResult.toLocaleDateString('th-TH')} ${ddmmResult.toLocaleTimeString()}`);
         return ddmmResult;
       }
       
@@ -181,7 +178,6 @@ export default function ImportFinanceFromExcel({ transactionType, onImportSucces
       // Always try DD/MM/YYYY first (prioritize Thai format)
       const ddmmResult = tryParseAsDDMMYYYY(first, second, year, hours, minutes);
       if (ddmmResult) {
-        console.log(`Parsed "${dateStr}" as DD/MM/YYYY: ${ddmmResult.toLocaleDateString('th-TH')} ${ddmmResult.toLocaleTimeString()}`);
         return ddmmResult;
       }
       
@@ -202,7 +198,6 @@ export default function ImportFinanceFromExcel({ transactionType, onImportSucces
       // Always try DD/MM/YYYY first (prioritize Thai format)
       const ddmmResult = tryParseAsDDMMYYYY(first, second, year);
       if (ddmmResult) {
-        console.log(`Parsed "${dateStr}" as DD/MM/YYYY: ${ddmmResult.toLocaleDateString('th-TH')}`);
         return ddmmResult;
       }
       
