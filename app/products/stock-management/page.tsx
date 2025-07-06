@@ -59,7 +59,10 @@ export default function StockManagementPage() {
   const [isBarcodeInputFocused, setIsBarcodeInputFocused] = useState(false);
   
   const barcodeInputRef = useRef<HTMLInputElement>(null);
-  const { hasPermission } = useAuth();
+  const { hasPermission, currentUser } = useAuth();
+  
+  // Use user email for tracking who created and modified records
+  const userName = currentUser?.displayName || currentUser?.email || "UNKNOWN";
 
   // Track user activity
   useUserActivity({
@@ -283,8 +286,8 @@ export default function StockManagementPage() {
           },
           selectedWarehouse,
           `Stock ${operationMode === 'add' ? 'เพิ่ม' : 'ลด'} จากระบบ Stock Management (${operationMode === 'add' ? '+' : '-'}${scannedItem.quantity})`,
-          "system", // created_by
-          "system"  // updated_by
+          userName, // created_by
+          userName  // updated_by
         );
       }
       

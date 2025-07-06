@@ -1,6 +1,7 @@
 import { X } from 'lucide-react';
 import { useState } from 'react';
 import { generateRandomAdjustTransactionId, createAdjustStockTransaction } from '@/app/firebase/firestore';
+import { useAuth } from '@/app/contexts/AuthContext';
 
 interface StockDetailsPopupProps {
   productId: string;
@@ -14,6 +15,11 @@ interface StockDetailsPopupProps {
 }
 
 export default function StockDetailsPopup({ productId, productName, productSKU, stocks, pendingStocks, buyPrice, onClose, onUpdate }: StockDetailsPopupProps) {
+  const { currentUser } = useAuth();
+  
+  // Use user email for tracking who created and modified records
+  const userName = currentUser?.displayName || currentUser?.email || "UNKNOWN";
+  
   const [adjustingWarehouse, setAdjustingWarehouse] = useState<string | null>(null);
   const [selectedWarehouseCurrentStock, setSelectedWarehouseCurrentStock] = useState(0);
   const [adjustPrice, setAdjustPrice] = useState<number>(0);
@@ -172,8 +178,8 @@ export default function StockDetailsPopup({ productId, productName, productSKU, 
                         },
                         adjustingWarehouse || '',
                         adjustNote,
-                        'system',
-                        'system',
+                        userName,
+                        userName,
                       );
                       } catch (error) {
                       console.error('Failed to adjust stock:', error);
