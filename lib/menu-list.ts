@@ -29,7 +29,7 @@ type Group = {
   menus: Menu[];
 };
 
-export function getMenuList(pathname: string): Group[] {
+export function getMenuList(): Group[] {
   return [
     {
       groupLabel: "",
@@ -201,7 +201,7 @@ export function getPermissionModulesAndActions() {
     'Dashboard': 'dashboard',
     'การติดตามผู้ใช้': 'users',
   };
-  const groups = getMenuList('');
+  const groups = getMenuList();
   const modules: { key: string; label: string; actions: string[] }[] = [];
   groups.forEach(group => {
     group.menus.forEach(menu => {
