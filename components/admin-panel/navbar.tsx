@@ -11,7 +11,7 @@ interface NavbarProps {}
 
 export function Navbar({}: NavbarProps) {
   const pathname = usePathname(); // Get the current pathname
-  const menuList = getMenuList(pathname); // Get the menu list dynamically based on the current route
+  const menuList = getMenuList(); // Get the menu list dynamically based on the current route
   const isAuthenticated = useIsAuthenticated();
 
   if (!isAuthenticated) {
