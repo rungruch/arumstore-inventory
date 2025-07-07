@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { securityHeaders, imageRemotePatterns } from "./config/security";
 
 const nextConfig: NextConfig = {
   eslint: {
@@ -6,12 +7,17 @@ const nextConfig: NextConfig = {
     ignoreDuringBuilds: true,
   },
   images: {
-    remotePatterns: [
+    remotePatterns: imageRemotePatterns,
+  },
+  // Security headers for employee-only site
+  async headers() {
+    return [
       {
-        protocol: "https",
-        hostname: "firebasestorage.googleapis.com",
+        // Apply security headers to all routes
+        source: '/(.*)',
+        headers: securityHeaders,
       },
-    ],
+    ];
   },
 };
 

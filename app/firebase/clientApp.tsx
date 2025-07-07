@@ -29,10 +29,13 @@ export const auth = getAuth(firebaseApp);
 export const db = getFirestore(firebaseApp);
 export const storage = getStorage(firebaseApp);
 
-// Only initialize App Check in the browser
 if (typeof window !== "undefined") {
-  initializeAppCheck(firebaseApp, {
-    provider: new ReCaptchaV3Provider('6Lexs1QrAAAAAL70qusLE9u7jXRPm6B1fENLGDnF'),
-    isTokenAutoRefreshEnabled: true
-  });
+  // IMPORTANT: Only set this for local development and debugging.
+  // Remove or comment out for production builds.
+  // (window as any).FIREBASE_APPCHECK_DEBUG_TOKEN = true;
+
+  // initializeAppCheck(firebaseApp, {
+  //   provider: new ReCaptchaV3Provider('6Lexs1QrAAAAAL70qusLE9u7jXRPm6B1fENLGDnF'),
+  //   isTokenAutoRefreshEnabled: true
+  // });
 }

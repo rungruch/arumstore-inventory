@@ -22,13 +22,20 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Arum Inventory",
   description: "Arum Store Inventory Management System",
-  openGraph: {
-    title: "Arum",
-    description: "Arum Store Inventory Management System",
-    siteName: "Arum",
-    locale: "en_US",
-    type: "website",
-  }
+  // Prevent search engine indexing for employee-only site
+  robots: {
+    index: false,
+    follow: false,
+    nocache: true,
+    googleBot: {
+      index: false,
+      follow: false,
+      noimageindex: true,
+      'max-video-preview': -1,
+      'max-image-preview': 'none',
+      'max-snippet': -1,
+    },
+  },
 };
 
 export default function RootLayout({
@@ -43,6 +50,16 @@ export default function RootLayout({
     <html lang="en" className={fontClasses} 
       // Suppress hydration warnings caused by theme switching between server and client render
     suppressHydrationWarning>
+      <head>
+        {/* Additional security and privacy meta tags */}
+        <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex, nocache" />
+        <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet, noimageindex" />
+        <meta name="bingbot" content="noindex, nofollow, noarchive, nosnippet, noimageindex" />
+        <meta name="referrer" content="no-referrer" />
+        <meta httpEquiv="cache-control" content="no-cache, no-store, must-revalidate" />
+        <meta httpEquiv="pragma" content="no-cache" />
+        <meta httpEquiv="expires" content="0" />
+      </head>
       <body>
         <AuthProvider>
           <ClientThemeProvider>
