@@ -36,7 +36,7 @@ interface MenuProps {
 
 export function Menu({ isOpen }: MenuProps) {
   const pathname = usePathname();
-  const menuList = getMenuList(pathname);
+  const menuList = getMenuList();
   const { hasPermission } = useAuth();
   
   // Helper function to check multiple permissions
