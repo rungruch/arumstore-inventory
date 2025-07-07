@@ -1,4 +1,4 @@
-import { MenuIcon, PanelsTopLeft } from "lucide-react";
+import { MenuIcon } from "lucide-react";
 import { NavigationLink } from "@/components/providers/navigation-link";
 
 import { Button } from "@/components/ui/button";

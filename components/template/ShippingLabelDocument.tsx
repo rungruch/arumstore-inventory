@@ -1,5 +1,5 @@
 import React from 'react';
-import { Document, Page, Text, View, StyleSheet, Font, Image } from '@react-pdf/renderer';
+import { Document, Page, Text, View, StyleSheet, Font } from '@react-pdf/renderer';
 // You can use either BarcodeComponent (client-side) or StaticBarcodeComponent (works everywhere)
 import BarcodeComponent from './StaticBarcodeComponent';
 // import BarcodeComponent from './BarcodeComponent'; // Alternative that uses jsbarcode (client-side only)

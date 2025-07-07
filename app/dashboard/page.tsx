@@ -6,7 +6,6 @@ import {
   getPeriodMonthlyIncomeSummary, 
   getTopSellingProducts, 
   getMonthlyIncomeByDate,
-  getProductCountByWarehouse,
   getDailyIncomeSummary,
   getYearlySales,
   getCachedProductCountByWarehouse
@@ -29,8 +28,6 @@ import {
   BarChart3, 
   Building2, 
   ChevronDown,
-  Download,
-  DollarSign
 } from "lucide-react";
 
 const DashboardPage = () => {

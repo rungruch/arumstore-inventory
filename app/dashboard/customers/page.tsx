@@ -11,11 +11,6 @@ import {
   getCachedTopCustomers
 } from "@/app/firebase/firestoreCustomerStats";
 import { 
-  LineChart, 
-  Line, 
-  XAxis, 
-  YAxis, 
-  CartesianGrid, 
   Tooltip, 
   ResponsiveContainer,
   PieChart,
@@ -81,17 +76,6 @@ const CustomerDashboardPage = () => {
   // Format currency
   const formatCurrency = (value: number) => {
     return value.toLocaleString('th-TH');
-  };
-
-  // Format date
-  const formatDate = (dateObj: any) => {
-    if (!dateObj) return "-";
-    const date = dateObj.toDate ? dateObj.toDate() : new Date(dateObj);
-    return date.toLocaleDateString('th-TH', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric'
-    });
   };
 
   // Custom tooltip for the pie chart

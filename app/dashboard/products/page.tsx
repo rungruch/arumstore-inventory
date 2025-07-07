@@ -12,11 +12,6 @@ import {
   getCachedLowStocksProducts
 } from "@/app/firebase/firestoreStats";
 import { 
-  LineChart, 
-  Line, 
-  XAxis, 
-  YAxis, 
-  CartesianGrid, 
   Tooltip, 
   ResponsiveContainer,
   PieChart,
@@ -25,12 +20,9 @@ import {
 } from "recharts";
 import { 
   BadgeDollarSign, 
-  Banknote, 
   BarChart3, 
   Building2, 
   ChevronDown,
-  Download,
-  DollarSign
 } from "lucide-react";
 
 const DashboardPage = () => {

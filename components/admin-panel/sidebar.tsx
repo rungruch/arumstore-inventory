@@ -6,7 +6,6 @@ import { useSidebar } from "@/hooks/use-sidebar";
 import { useStore } from "@/hooks/use-store";
 import { useIsAuthenticated } from "@/app/contexts/AuthContext";
 import { cn } from "@/lib/utils";
-import { PanelsTopLeft } from "lucide-react";
 import { NavigationLink } from "@/components/providers/navigation-link";
 
 export function Sidebar() {

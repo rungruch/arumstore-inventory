@@ -1,6 +1,5 @@
 import React from 'react';
 import { Document, Page, Text, View, StyleSheet, Font, Image } from '@react-pdf/renderer';
-import { Bold } from 'lucide-react';
 
 // Register Thai font (you'll need to add these font files to your project)
 Font.register({

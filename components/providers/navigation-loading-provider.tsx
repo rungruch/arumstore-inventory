@@ -1,7 +1,7 @@
 'use client';
 
-import { createContext, useContext, ReactNode, useTransition, startTransition } from 'react';
-import { useRouter, usePathname } from 'next/navigation';
+import { createContext, useContext, ReactNode, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
 
 interface NavigationLoadingContextType {
   isPending: boolean;

@@ -6,18 +6,15 @@ import ProtectedRoute from '@/components/ProtectedRoute';
 import { 
   cleanupOldActivityLogs, 
   getActivityLogStats, 
-  runManualCleanup 
 } from '@/lib/activity-cleanup';
 import { 
   Trash2, 
   Database, 
   Calendar, 
-  Clock, 
   AlertTriangle, 
   CheckCircle, 
   RefreshCw,
   HardDrive,
-  DollarSign
 } from 'lucide-react';
 
 interface CleanupStats {
@@ -40,7 +37,7 @@ interface StorageStats {
 }
 
 export default function ActivityCleanupPage() {
-  const { currentUser, loading } = useAuth();
+  const { loading } = useAuth();
   const [storageStats, setStorageStats] = useState<StorageStats | null>(null);
   const [isLoadingStats, setIsLoadingStats] = useState(true);
   const [isRunningCleanup, setIsRunningCleanup] = useState(false);

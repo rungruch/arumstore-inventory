@@ -1,5 +1,5 @@
 import React from 'react';
-import { Image, View, Text, StyleSheet } from '@react-pdf/renderer';
+import { Image, View, StyleSheet } from '@react-pdf/renderer';
 
 const styles = StyleSheet.create({
   container: {
@@ -31,9 +31,7 @@ const BarcodeComponent: React.FC<BarcodeProps> = ({
   value, 
   width = 100, 
   height = 30, 
-  displayValue = true,
   style = {},
-  textStyle = {}
 }) => {
   if (!value) {
     return null;
