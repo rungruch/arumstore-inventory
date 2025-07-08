@@ -1,12 +1,8 @@
-// Security configuration for employee-only site
+// Security configuration for production (balanced for compatibility and safety)
 export const securityHeaders = [
   {
     key: 'X-Robots-Tag',
     value: 'noindex, nofollow, noarchive, nosnippet, noimageindex, nocache',
-  },
-  {
-    key: 'X-Frame-Options',
-    value: 'DENY',
   },
   {
     key: 'X-Content-Type-Options',
@@ -14,7 +10,7 @@ export const securityHeaders = [
   },
   {
     key: 'Referrer-Policy',
-    value: 'no-referrer',
+    value: 'strict-origin-when-cross-origin',
   },
   {
     key: 'X-XSS-Protection',
@@ -22,11 +18,30 @@ export const securityHeaders = [
   },
   {
     key: 'Content-Security-Policy',
-    value: "default-src 'self'; script-src 'self' 'unsafe-inline' https://firebasestorage.googleapis.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https://firebasestorage.googleapis.com https://barcodeapi.org; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com; frame-src 'self' https://arumstore-inventory.firebaseapp.com https://apis.google.com; object-src 'none'; base-uri 'self'; form-action 'self'",
+    value: [
+      // Allow only trusted sources for scripts, styles, images, fonts, etc.
+      "default-src 'self';",
+      // Allow scripts from self, Google APIs, Firebase, and allow 'unsafe-eval' and 'unsafe-inline' for Next.js compatibility
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://apis.google.com https://www.gstatic.com https://www.googletagmanager.com https://www.google-analytics.com https://firebasestorage.googleapis.com https://*.firebaseio.com https://*.googleapis.com data: blob:;",
+      // Allow inline styles for UI libraries, Google Fonts
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;",
+      // Allow images from self, Firebase, barcodeapi, data, blob
+      "img-src 'self' data: blob: https://firebasestorage.googleapis.com https://barcodeapi.org;",
+      // Allow fonts from self and Google Fonts
+      "font-src 'self' https://fonts.gstatic.com data:;",
+      // Allow connections to self, Google APIs, Firebase, websockets, data, blob
+      "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://firebasestorage.googleapis.com https://www.googleapis.com data: blob:;",
+      // Allow frames for Google sign-in and Firebase Auth
+      "frame-src 'self' https://apis.google.com https://*.firebaseapp.com;",
+      // Allow object, base-uri, form-action for self only
+      "object-src 'none'; base-uri 'self'; form-action 'self';",
+      // Allow workers and child-src for blob/data (PDF, WebAssembly)
+      "worker-src 'self' blob: data:; child-src 'self' blob: data;"
+    ].join(' '),
   },
   {
     key: 'Cache-Control',
-    value: 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0',
+    value: 'public, max-age=3600, must-revalidate',
   },
   {
     key: 'Permissions-Policy',
