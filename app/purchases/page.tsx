@@ -8,6 +8,7 @@ import { ModalTitle } from '@/components/enum';
 import { NavigationLink } from "@/components/providers/navigation-link";
 import * as XLSX from 'xlsx-js-style';
 import { getPurchaseTransactionPaginated, getTotalPurchaseTransactionCount, getPurchaseTransactionbyName, getPurchaseTransactionsByDate, updatePurchaseTransactionStatus } from "@/app/firebase/firestoreBuy";
+import { getPurchaseTransactionPaginatedSimple } from "@/app/firebase/firestorePagination";
 import { PurchaseStatusDisplay, PURCHASE_STATUS_TRANSITIONS, PurchaseStatus } from "../firebase/enum";
 import AddPurchase from "@/components/AddPurchase";
 import ProtectedRoute from "@/components/ProtectedRoute";
@@ -24,7 +25,6 @@ export default function PurchasePage() {
   const [search, setSearch] = useState(""); // Search input state
   const [data, setDatas] = useState<any>([]); // Current data
   const [showPopup, setShowPopup] = useState(false); // Add popup visibility
-  const [lastDoc, setLastDoc] = useState<any | null>(null); // Last document for pagination
   const [currentPage, setCurrentPage] = useState(1); // Current page number
   const [totalAllData, setTotalAllData] = useState(0); // Total number of purchases
   const [totalData, setTotalData] = useState(0); // Total filtered purchases
@@ -56,12 +56,10 @@ export default function PurchasePage() {
     const fetchData = async () => {
       try {
         setLoading(true);
-        const totalAllCount = await getTotalPurchaseTransactionCount();
-        setTotalAllData(totalAllCount);
-        const { data, lastDoc, count } = await getPurchaseTransactionPaginated(null, pageSize);
-        setDatas(data);
-        setLastDoc(lastDoc);
-        setTotalData(count);
+        const result = await getPurchaseTransactionPaginatedSimple(1, pageSize);
+        setDatas(result.data);
+        setTotalData(result.totalCount);
+        setTotalAllData(result.totalCount);
         setShowPopup(false);
       } catch (error) {
         console.error("Error fetching purchase data:", error);
@@ -78,15 +76,12 @@ export default function PurchasePage() {
     const newSize = Number(event.target.value);
     setPageSize(newSize);
     setCurrentPage(1);
-    setLastDoc(null);
 
     try {
       setLoading(true);
-      const totalCount = await getTotalPurchaseTransactionCount();
-      setTotalData(totalCount);
-      const { data, lastDoc } = await getPurchaseTransactionPaginated(null, newSize);
-      setDatas(data);
-      setLastDoc(lastDoc);
+      const result = await getPurchaseTransactionPaginatedSimple(1, newSize);
+      setDatas(result.data);
+      setTotalData(result.totalCount);
     } catch (error) {
       console.error("Error fetching data:", error);
     } finally {
@@ -101,18 +96,14 @@ export default function PurchasePage() {
       if (search.trim() === "") {
         // Reset to paginated behavior when search is cleared
         setCurrentPage(1);
-        setLastDoc(null);
-        const totalCount = await getTotalPurchaseTransactionCount();
-        setTotalData(totalCount);
-        const { data, lastDoc } = await getPurchaseTransactionPaginated(null, pageSize);
-        setDatas(data);
-        setLastDoc(lastDoc);
+        const result = await getPurchaseTransactionPaginatedSimple(1, pageSize);
+        setDatas(result.data);
+        setTotalData(result.totalCount);
       } else {
         const filteredPurchases = await getPurchaseTransactionbyName(search);
         setDatas(filteredPurchases);
         setCurrentPage(1);
         setTotalData(filteredPurchases.length); // Set total to match filtered results
-        setLastDoc(null); // Clear lastDoc as search bypasses pagination
       }
     } catch (error) {
       console.error("Error during search:", error);
@@ -123,17 +114,13 @@ export default function PurchasePage() {
 
   // Handle next page navigation
   const handleNextPage = async () => {
-    if (!lastDoc || currentPage === Math.ceil(totalData / pageSize)) return; // Prevent invalid navigation
+    if (currentPage >= Math.ceil(totalData / pageSize)) return; // Prevent invalid navigation
     try {
       setLoading(true);
-      const { data: nextData, lastDoc: newLastDoc } = await getPurchaseTransactionPaginated(
-        lastDoc,
-        pageSize
-      );
-
-      setDatas(nextData); // Update categories to the next page
-      setLastDoc(newLastDoc); // Update lastDoc
-      setCurrentPage(currentPage + 1); // Increment page
+      const nextPage = currentPage + 1;
+      const result = await getPurchaseTransactionPaginatedSimple(nextPage, pageSize);
+      setDatas(result.data);
+      setCurrentPage(nextPage);
     } catch (error) {
       console.error("Error fetching next page:", error);
     } finally {
@@ -146,10 +133,10 @@ export default function PurchasePage() {
     if (currentPage <= 1) return; // Prevent invalid navigation
     try {
       setLoading(true);
-      setCurrentPage(currentPage - 1); // Decrement page
-      const { data, lastDoc } = await getPurchaseTransactionPaginated(null, pageSize); // Re-fetch for the page
-      setDatas(data);
-      setLastDoc(lastDoc);
+      const prevPage = currentPage - 1;
+      const result = await getPurchaseTransactionPaginatedSimple(prevPage, pageSize);
+      setDatas(result.data);
+      setCurrentPage(prevPage);
     } catch (error) {
       console.error("Error fetching previous page:", error);
     } finally {
@@ -744,8 +731,8 @@ export default function PurchasePage() {
             </div>
             <button
               onClick={handleNextPage}
-              disabled={currentPage === totalPages || !lastDoc || search.trim() !== ""}
-              className={`px-4 py-2 rounded-lg transition-all duration-200 flex items-center justify-center min-w-[40px] ${currentPage === totalPages || !lastDoc || search.trim() !== ""
+              disabled={currentPage === totalPages || search.trim() !== ""}
+              className={`px-4 py-2 rounded-lg transition-all duration-200 flex items-center justify-center min-w-[40px] ${currentPage === totalPages || search.trim() !== ""
                 ? "bg-gray-100 dark:bg-gray-700 text-gray-400 dark:text-gray-500 cursor-not-allowed"
                 : "bg-slate-700 dark:bg-slate-600 text-white hover:bg-slate-800 dark:hover:bg-slate-700 shadow-md hover:shadow-lg transform hover:scale-105"
                 }`}

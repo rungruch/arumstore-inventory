@@ -244,3 +244,95 @@ export async function getSellTransactionPaginatedSimple(
     };
   }
 }
+
+// Contacts pagination with simple approach
+export async function getContactsPaginatedSimple(
+  page: number = 1,
+  pageSize: number = 10,
+  statusFilter: string = "ALL"
+) {
+  try {
+    // Build query to get all contacts (or filtered)
+    let queryBuilder = query(collection(db, "contacts"));
+    
+    // Add status filter if not "ALL"
+    if (statusFilter !== "ALL") {
+      queryBuilder = query(queryBuilder, where("group", "==", statusFilter));
+    }
+    
+    // Order by name
+    queryBuilder = query(queryBuilder, orderBy("name", "asc"));
+    
+    const allSnapshot = await getDocs(queryBuilder);
+    
+    const allContacts = allSnapshot.docs.map(doc => ({
+      id: doc.id,
+      ...doc.data()
+    }));
+    
+    // Calculate pagination
+    const totalCount = allContacts.length;
+    const startIndex = (page - 1) * pageSize;
+    const endIndex = startIndex + pageSize;
+    const contacts = allContacts.slice(startIndex, endIndex);
+    
+    return {
+      contacts,
+      totalCount,
+      hasMore: endIndex < totalCount,
+      currentPage: page,
+      totalPages: Math.ceil(totalCount / pageSize)
+    };
+  } catch (error) {
+    console.error("Error in getContactsPaginatedSimple:", error);
+    throw error;
+  }
+}
+
+// Purchase transactions pagination with simple approach
+export async function getPurchaseTransactionPaginatedSimple(
+  page: number = 1,
+  pageSize: number = 10,
+  statusFilter?: string
+) {
+  try {
+    // Build query to get all purchase transactions
+    let queryBuilder = query(
+      collection(db, "transactions"),
+      where("transaction_type", "==", TransactionType.BUY)
+    );
+    
+    // Add status filter if specified
+    if (statusFilter && statusFilter !== "ALL") {
+      queryBuilder = query(queryBuilder, where("status", "==", statusFilter));
+    }
+    
+    // Order by creation date descending
+    queryBuilder = query(queryBuilder, orderBy("created_date", "desc"));
+    
+    const allSnapshot = await getDocs(queryBuilder);
+    
+    const allTransactions = allSnapshot.docs.map(doc => ({
+      id: doc.id,
+      ...doc.data()
+    }));
+    
+    // Calculate pagination
+    const totalCount = allTransactions.length;
+    const startIndex = (page - 1) * pageSize;
+    const endIndex = startIndex + pageSize;
+    const data = allTransactions.slice(startIndex, endIndex);
+    
+    return {
+      data,
+      totalCount,
+      hasMore: endIndex < totalCount,
+      currentPage: page,
+      totalPages: Math.ceil(totalCount / pageSize),
+      lastDoc: data.length > 0 ? data[data.length - 1] : null
+    };
+  } catch (error) {
+    console.error("Error in getPurchaseTransactionPaginatedSimple:", error);
+    throw error;
+  }
+}

@@ -1,6 +1,7 @@
 "use client";
 
 import { getContactsPaginated, getTotalContactsCount, getContactsByName, deleteContact, getContactGroups, getContactsByGroup } from "@/app/firebase/firestore";
+import { getContactsPaginatedSimple } from "@/app/firebase/firestorePagination";
 import { useState, useEffect } from "react";
 import FlexTable from "@/components/FlexTable";
 import { ChevronLeft, ChevronRight, FileSpreadsheet } from "lucide-react"
@@ -17,7 +18,6 @@ export default function ContactsPage() {
   const [search, setSearch] = useState("");
   const [contacts, setContacts] = useState<any[]>([]);
   const [showPopup, setShowPopup] = useState(false);
-  const [lastDoc, setLastDoc] = useState<any | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalContacts, setTotalContacts] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -67,22 +67,11 @@ export default function ContactsPage() {
       setLoading(true);
       setStatusFilter(group);
       setCurrentPage(1);
-      setLastDoc(null);
       
-      if (group === "ALL") {
-        const totalCount = await getTotalContactsCount();
-        setTotalContacts(totalCount);
-        setTotalData(totalCount);
-        const { contacts, lastDoc } = await getContactsPaginated(null, pageSize);
-        setContacts(contacts);
-        setLastDoc(lastDoc);
-      } else {
-        const result:any = await getContactsByGroup(group, null, pageSize);
-        setContacts(result.contacts);
-        setLastDoc(result.lastDoc);
-        setTotalData(result.count);
-        setTotalContacts(result.count);
-      }
+      const result = await getContactsPaginatedSimple(1, pageSize, group);
+      setContacts(result.contacts);
+      setTotalContacts(result.totalCount);
+      setTotalData(result.totalCount);
     } catch (error) {
       console.error(`Error filtering contacts by group ${group}:`, error);
     } finally {
@@ -95,11 +84,10 @@ export default function ContactsPage() {
     (async () => {
       try {
         setLoading(true);
-        const totalCount = await getTotalContactsCount();
-        setTotalContacts(totalCount);
-        const { contacts, lastDoc } = await getContactsPaginated(null, pageSize);
-        setContacts(contacts);
-        setLastDoc(lastDoc);
+        const result = await getContactsPaginatedSimple(1, pageSize, statusFilter);
+        setContacts(result.contacts);
+        setTotalContacts(result.totalCount);
+        setTotalData(result.totalCount);
       } catch (error) {
         console.error("Error fetching contacts:", error);
       } finally {
@@ -113,15 +101,12 @@ export default function ContactsPage() {
     const newSize = Number(event.target.value);
     setPageSize(newSize);
     setCurrentPage(1);
-    setLastDoc(null);
 
     try {
       setLoading(true);
-      const totalCount = await getTotalContactsCount();
-      setTotalContacts(totalCount);
-      const { contacts, lastDoc } = await getContactsPaginated(null, newSize);
-      setContacts(contacts);
-      setLastDoc(lastDoc);
+      const result = await getContactsPaginatedSimple(1, newSize, statusFilter);
+      setContacts(result.contacts);
+      setTotalContacts(result.totalCount);
     } catch (error) {
       console.error("Error fetching data:", error);
     } finally {
@@ -135,18 +120,14 @@ export default function ContactsPage() {
       setLoading(true);
       if (search.trim() === "") {
         setCurrentPage(1);
-        setLastDoc(null);
-        const totalCount = await getTotalContactsCount();
-        setTotalContacts(totalCount);
-        const { contacts, lastDoc } = await getContactsPaginated(null, pageSize);
-        setContacts(contacts);
-        setLastDoc(lastDoc);
+        const result = await getContactsPaginatedSimple(1, pageSize, statusFilter);
+        setContacts(result.contacts);
+        setTotalContacts(result.totalCount);
       } else {
         const filteredContacts = await getContactsByName(search);
         setContacts(filteredContacts);
         setCurrentPage(1);
         setTotalContacts(filteredContacts.length);
-        setLastDoc(null);
       }
     } catch (error) {
       console.error("Error during search:", error);
@@ -157,19 +138,13 @@ export default function ContactsPage() {
 
   // Handle next page navigation
   const handleNextPage = async () => {
-    if (!lastDoc || currentPage === Math.ceil(totalContacts / pageSize)) return;
+    if (currentPage >= Math.ceil(totalContacts / pageSize)) return;
     try {
       setLoading(true);
-      if (statusFilter !== "ALL") {
-        const result = await getContactsByGroup(statusFilter, lastDoc, pageSize);
-        setContacts(result.contacts);
-        setLastDoc(result.lastDoc);
-      } else {
-        const { contacts: nextContacts, lastDoc: newLastDoc } = await getContactsPaginated(lastDoc, pageSize);
-        setContacts(nextContacts);
-        setLastDoc(newLastDoc);
-      }
-      setCurrentPage(currentPage + 1);
+      const nextPage = currentPage + 1;
+      const result = await getContactsPaginatedSimple(nextPage, pageSize, statusFilter);
+      setContacts(result.contacts);
+      setCurrentPage(nextPage);
     } catch (error) {
       console.error("Error fetching next page:", error);
     } finally {
@@ -182,16 +157,10 @@ export default function ContactsPage() {
     if (currentPage <= 1) return;
     try {
       setLoading(true);
-      setCurrentPage(currentPage - 1);
-      if (statusFilter !== "ALL") {
-        const result = await getContactsByGroup(statusFilter, null, pageSize);
-        setContacts(result.contacts);
-        setLastDoc(result.lastDoc);
-      } else {
-        const { contacts, lastDoc } = await getContactsPaginated(null, pageSize);
-        setContacts(contacts);
-        setLastDoc(lastDoc);
-      }
+      const prevPage = currentPage - 1;
+      const result = await getContactsPaginatedSimple(prevPage, pageSize, statusFilter);
+      setContacts(result.contacts);
+      setCurrentPage(prevPage);
     } catch (error) {
       console.error("Error fetching previous page:", error);
     } finally {
@@ -520,8 +489,8 @@ export default function ContactsPage() {
           </span>
           <button
             onClick={handleNextPage}
-            disabled={currentPage === totalPages || !lastDoc || search.trim() !== ""}
-            className={`px-4 py-2 rounded-lg transition-all duration-200 ${currentPage === totalPages || !lastDoc || search.trim() !== ""
+            disabled={currentPage === totalPages || search.trim() !== ""}
+            className={`px-4 py-2 rounded-lg transition-all duration-200 ${currentPage === totalPages || search.trim() !== ""
               ? "bg-gray-200 text-gray-400 cursor-not-allowed dark:bg-gray-700 dark:text-gray-500"
               : "bg-slate-700 text-white hover:bg-slate-800 dark:bg-slate-600 dark:hover:bg-slate-700 shadow-sm hover:shadow-md"
               }`}
@@ -582,13 +551,10 @@ export default function ContactsPage() {
                     const newCurrentPage = currentPage > newTotalPages ? newTotalPages || 1 : currentPage;
                     setCurrentPage(newCurrentPage);
                     
-                    // Fetch updated contacts
-                    const { contacts: updatedContacts, lastDoc: newLastDoc } = await getContactsPaginated(
-                      null, 
-                      pageSize
-                    );
-                    setContacts(updatedContacts);
-                    setLastDoc(newLastDoc);
+                    // Fetch updated contacts using new pagination system
+                    const result = await getContactsPaginatedSimple(newCurrentPage, pageSize, statusFilter);
+                    setContacts(result.contacts);
+                    setTotalContacts(result.totalCount);
                     
                     // Close modal
                     setShowDeleteConfirm(false);
