@@ -1,6 +1,7 @@
 "use client";
 
 import { getSellTransactionPaginated, getTotalSellTransactionCount, getSellTransactionbyName, updateOrderTransactionStatus, getSellTransactionsByDate, deleteSellTransaction } from "@/app/firebase/firestore";
+import { getSellTransactionPaginatedSimple } from "@/app/firebase/firestorePagination";
 import { useState, useEffect } from "react";
 import FlexTable from "@/components/FlexTable";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -36,10 +37,12 @@ export default function salesPage() {
   const [search, setSearch] = useState(""); // Search input state
   const [data, setDatas] = useState<any>([]); // Current categories
   const [showPopup, setShowPopup] = useState(false); // Add popup visibility
-  const [lastDoc, setLastDoc] = useState<any | null>(null); // Last document for pagination
   const [currentPage, setCurrentPage] = useState(1); // Current page number
   const [totaAllData, setTotalAllData] = useState(0); // Total number of categories
   const [totalData, setTotalData] = useState(0); // Total number of categories
+  const [totalPages, setTotalPages] = useState(0); // Total number of pages
+  const [hasNext, setHasNext] = useState(false); // Has next page
+  const [hasPrev, setHasPrev] = useState(false); // Has previous page
   const [loading, setLoading] = useState(false); // Loading state
   const [pageSize, setPageSize] = useState(10); // Default page size is 10
   const [trigger, setTrigger] = useState(false);
@@ -110,10 +113,13 @@ export default function salesPage() {
         setLoading(true);
         const totalAllCount = await getTotalSellTransactionCount(statusFilter, paymentStatusFilter, shippingStatusFilter);
         setTotalAllData(totalAllCount);
-        const { data, lastDoc, count } = await getSellTransactionPaginated(null, pageSize, statusFilter, paymentStatusFilter, shippingStatusFilter);
-        setDatas(data);
-        setLastDoc(lastDoc);
-        setTotalData(count);
+        
+        const result = await getSellTransactionPaginatedSimple(currentPage, pageSize, statusFilter, paymentStatusFilter, shippingStatusFilter);
+        setDatas(result.data);
+        setTotalData(result.totalCount);
+        setTotalPages(result.totalPages);
+        setHasNext(result.hasNext);
+        setHasPrev(result.hasPrev);
         setShowPopup(false);
       } catch (error) {
         console.error("Error fetching products:", error);
@@ -123,22 +129,24 @@ export default function salesPage() {
     };
 
     fetchData();
-  }, [pageSize, trigger, statusFilter, paymentStatusFilter, shippingStatusFilter]);
+  }, [pageSize, trigger, statusFilter, paymentStatusFilter, shippingStatusFilter, currentPage]);
 
   // Handle page size change
   const handlePageSizeChange = async (event: React.ChangeEvent<HTMLSelectElement>) => {
     const newSize = Number(event.target.value);
     setPageSize(newSize);
     setCurrentPage(1);
-    setLastDoc(null);
 
     try {
       setLoading(true);
       const totalCount = await getTotalSellTransactionCount(statusFilter, paymentStatusFilter, shippingStatusFilter);
       setTotalData(totalCount);
-      const { data, lastDoc } = await getSellTransactionPaginated(null, newSize, statusFilter, paymentStatusFilter, shippingStatusFilter);
-      setDatas(data);
-      setLastDoc(lastDoc);
+      
+      const result = await getSellTransactionPaginatedSimple(1, newSize, statusFilter, paymentStatusFilter, shippingStatusFilter);
+      setDatas(result.data);
+      setTotalPages(result.totalPages);
+      setHasNext(result.hasNext);
+      setHasPrev(result.hasPrev);
     } catch (error) {
       console.error("Error fetching data:", error);
     } finally {
@@ -154,12 +162,14 @@ export default function salesPage() {
         // Reset to paginated behavior when search is cleared
         setStatusFilter(OrderStatusFilter.ALL)
         setCurrentPage(1);
-        setLastDoc(null);
         const totalCount = await getTotalSellTransactionCount(statusFilter, paymentStatusFilter, shippingStatusFilter); // Recalculate total categories
         setTotalData(totalCount);
-        const { data, lastDoc } = await getSellTransactionPaginated(null, pageSize, statusFilter, paymentStatusFilter, shippingStatusFilter);
-        setDatas(data);
-        setLastDoc(lastDoc);
+        
+        const result = await getSellTransactionPaginatedSimple(1, pageSize, statusFilter, paymentStatusFilter, shippingStatusFilter);
+        setDatas(result.data);
+        setTotalPages(result.totalPages);
+        setHasNext(result.hasNext);
+        setHasPrev(result.hasPrev);
       } else {
         // Perform search and reset pagination
         const filteredCategories = await getSellTransactionbyName(search);
@@ -167,7 +177,9 @@ export default function salesPage() {
         setDatas(filteredCategories);
         setCurrentPage(1);
         setTotalData(filteredCategories.length); // Set total to match filtered results
-        setLastDoc(null); // Clear lastDoc as search bypasses pagination
+        setTotalPages(1); // Search results are not paginated
+        setHasNext(false);
+        setHasPrev(false);
       }
     } catch (error) {
       console.error("Error during search:", error);
@@ -178,41 +190,20 @@ export default function salesPage() {
 
   // Handle next page navigation
   const handleNextPage = async () => {
-    if (!lastDoc || currentPage === Math.ceil(totalData / pageSize)) return; // Prevent invalid navigation
-    try {
-      setLoading(true);
-      const { data: nextData, lastDoc: newLastDoc } = await getSellTransactionPaginated(
-        lastDoc,
-        pageSize,
-        statusFilter,
-        paymentStatusFilter,
-        shippingStatusFilter
-      );
-
-      setDatas(nextData); // Update categories to the next page
-      setLastDoc(newLastDoc); // Update lastDoc
-      setCurrentPage(currentPage + 1); // Increment page
-    } catch (error) {
-      console.error("Error fetching next page:", error);
-    } finally {
-      setLoading(false);
-    }
+    if (!hasNext || currentPage >= totalPages) return; // Prevent invalid navigation
+    
+    const nextPage = currentPage + 1;
+    setCurrentPage(nextPage);
+    // The useEffect will handle fetching the new data
   };
 
   // Handle previous page navigation
   const handlePrevPage = async () => {
-    if (currentPage <= 1) return; // Prevent invalid navigation
-    try {
-      setLoading(true);
-      setCurrentPage(currentPage - 1); // Decrement page
-      const { data, lastDoc } = await getSellTransactionPaginated(null, pageSize, statusFilter, paymentStatusFilter, shippingStatusFilter); // Re-fetch for the page
-      setDatas(data);
-      setLastDoc(lastDoc);
-    } catch (error) {
-      console.error("Error fetching previous page:", error);
-    } finally {
-      setLoading(false);
-    }
+    if (!hasPrev || currentPage <= 1) return; // Prevent invalid navigation
+    
+    const prevPage = currentPage - 1;
+    setCurrentPage(prevPage);
+    // The useEffect will handle fetching the new data
   };
 
   const handleStatusChange = async (
@@ -341,26 +332,20 @@ export default function salesPage() {
   // Toggle Add Category Popup
   const togglePopup = () => setShowPopup(!showPopup);
 
-  // Calculate total pages
-  const totalPages = Math.ceil(totalData / pageSize);
-
   const handleStatusFilterChange = (newStatus: OrderStatusFilter | undefined) => {
     setStatusFilter(newStatus || OrderStatusFilter.ALL);
     setCurrentPage(1);
-    setLastDoc(null);
     // The useEffect will handle fetching new data with the filter
   };
 
   const handlePaymentStatusFilterChange = (newStatus: PaymentStatusFilter | undefined) => {
     setPaymentStatusFilter(newStatus || PaymentStatusFilter.ALL);
     setCurrentPage(1);
-    setLastDoc(null);
   };
 
   const handleShippingStatusFilterChange = (newStatus: ShippingStatusFilter | undefined) => {
     setShippingStatusFilter(newStatus || ShippingStatusFilter.ALL);
     setCurrentPage(1);
-    setLastDoc(null);
   };
 
   // Function to copy encrypted tracking link to clipboard
@@ -1595,8 +1580,8 @@ export default function salesPage() {
           <div className="flex items-center space-x-3">
             <button
               onClick={handlePrevPage}
-              disabled={currentPage === 1 || search.trim() !== ""}
-              className={`px-4 py-2 rounded-lg transition-all duration-200 flex items-center justify-center min-w-[40px] ${currentPage === 1 || search.trim() !== ""
+              disabled={!hasPrev || search.trim() !== ""}
+              className={`px-4 py-2 rounded-lg transition-all duration-200 flex items-center justify-center min-w-[40px] ${!hasPrev || search.trim() !== ""
                 ? "bg-gray-100 dark:bg-gray-700 text-gray-400 dark:text-gray-500 cursor-not-allowed"
                 : "bg-slate-700 dark:bg-slate-600 text-white hover:bg-slate-800 dark:hover:bg-slate-700 shadow-md hover:shadow-lg transform hover:scale-105"
                 }`}
@@ -1608,8 +1593,8 @@ export default function salesPage() {
             </div>
             <button
               onClick={handleNextPage}
-              disabled={currentPage === totalPages || !lastDoc || search.trim() !== ""}
-              className={`px-4 py-2 rounded-lg transition-all duration-200 flex items-center justify-center min-w-[40px] ${currentPage === totalPages || !lastDoc || search.trim() !== ""
+              disabled={!hasNext || search.trim() !== ""}
+              className={`px-4 py-2 rounded-lg transition-all duration-200 flex items-center justify-center min-w-[40px] ${!hasNext || search.trim() !== ""
                 ? "bg-gray-100 dark:bg-gray-700 text-gray-400 dark:text-gray-500 cursor-not-allowed"
                 : "bg-slate-700 dark:bg-slate-600 text-white hover:bg-slate-800 dark:hover:bg-slate-700 shadow-md hover:shadow-lg transform hover:scale-105"
                 }`}
