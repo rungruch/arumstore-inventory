@@ -180,9 +180,9 @@ export default function DocumentAutoDownload(): JSX.Element {
         setIsLoading(false);
         
         // Redirect after short delay to allow download to start
-        setTimeout(() => {
-          window.close();
-        }, 1000);
+        // setTimeout(() => {
+        //   window.close();
+        // }, 1000);
         
       } catch (error) {
         console.error("Error generating PDF:", error);
