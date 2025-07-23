@@ -727,8 +727,8 @@ export default function salesPage() {
                 <button
                   type="button"
                   className="px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg text-xs font-semibold border transition-all duration-200
-                    bg-blue-100 text-blue-700 hover:bg-blue-200 border-blue-300
-                    dark:bg-blue-900 dark:text-blue-200 dark:hover:bg-blue-800 dark:border-blue-700
+                    bg-white text-gray-700 hover:bg-gray-50 border-gray-300
+                    dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700 dark:border-gray-600
                     hover:shadow-md transform hover:scale-105"
                   onClick={() => {
                     setStatusFilter(OrderStatusFilter.APPROVED);
@@ -741,8 +741,8 @@ export default function salesPage() {
                 <button
                   type="button"
                   className="px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg text-xs font-semibold border transition-all duration-200
-                    bg-blue-100 text-blue-700 hover:bg-blue-200 border-blue-300
-                    dark:bg-blue-900 dark:text-blue-200 dark:hover:bg-blue-800 dark:border-blue-700
+                    bg-white text-gray-700 hover:bg-gray-50 border-gray-300
+                    dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700 dark:border-gray-600
                     hover:shadow-md transform hover:scale-105"
                   onClick={() => {
                     setStatusFilter(OrderStatusFilter.SHIPPING);
