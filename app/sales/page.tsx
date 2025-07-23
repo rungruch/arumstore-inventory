@@ -694,6 +694,28 @@ export default function salesPage() {
                 </svg>
               </div>
               ตัวกรองข้อมูล
+              <button
+                type="button"
+                className="ml-3 px-3 py-1.5 rounded-lg bg-blue-100 text-blue-700 text-xs font-semibold hover:bg-blue-200 border border-blue-300 transition-all duration-200"
+                onClick={() => {
+                  setStatusFilter(OrderStatusFilter.APPROVED);
+                  setPaymentStatusFilter(PaymentStatusFilter.COMPLETED);
+                  setShippingStatusFilter(ShippingStatusFilter.PENDING);
+                }}
+              >
+                ชำระแล้วรอส่ง
+              </button>
+              <button
+                type="button"
+                className="ml-3 px-3 py-1.5 rounded-lg bg-blue-100 text-blue-700 text-xs font-semibold hover:bg-blue-200 border border-blue-300 transition-all duration-200"
+                onClick={() => {
+                  setStatusFilter(OrderStatusFilter.SHIPPING);
+                  setPaymentStatusFilter(PaymentStatusFilter.COMPLETED);
+                  setShippingStatusFilter(ShippingStatusFilter.PENDING);
+                }}
+              >
+                เก็บปลายทางรอส่ง
+              </button>
               {/* Active filters count */}
               {(statusFilter !== OrderStatusFilter.ALL || paymentStatusFilter !== PaymentStatusFilter.ALL || shippingStatusFilter !== ShippingStatusFilter.ALL) && (
                 <span className="ml-2 inline-flex items-center justify-center w-5 h-5 text-xs bg-blue-500 text-white rounded-full">
