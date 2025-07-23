@@ -686,54 +686,82 @@ export default function salesPage() {
           </div>
 
           {/* Filter Section */}
-          <div className="flex items-center justify-between mb-6">
-            <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300 flex items-center">
-              <div className="p-1.5 bg-gradient-to-r from-blue-500 to-purple-600 rounded-lg mr-2">
-                <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.707A1 1 0 013 7V4z"></path>
-                </svg>
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+            {/* Filter Header with Quick Filters */}
+            <div className="flex flex-col">
+              <div className="flex items-center mb-3">
+                <div className="p-1.5 bg-gradient-to-r from-blue-500 to-purple-600 rounded-lg mr-2">
+                  <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.707A1 1 0 013 7V4z"></path>
+                  </svg>
+                </div>
+                <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300">ตัวกรองข้อมูล</h3>
+                {/* Active filters count */}
+                {(statusFilter !== OrderStatusFilter.ALL || paymentStatusFilter !== PaymentStatusFilter.ALL || shippingStatusFilter !== ShippingStatusFilter.ALL) && (
+                  <span className="ml-2 inline-flex items-center justify-center w-5 h-5 text-xs bg-blue-500 text-white rounded-full">
+                    {[
+                      statusFilter !== OrderStatusFilter.ALL,
+                      paymentStatusFilter !== PaymentStatusFilter.ALL,
+                      shippingStatusFilter !== ShippingStatusFilter.ALL
+                    ].filter(Boolean).length}
+                  </span>
+                )}
               </div>
-              ตัวกรองข้อมูล
-              <button
-                type="button"
-                className="ml-3 px-3 py-1.5 rounded-lg bg-blue-100 text-blue-700 text-xs font-semibold hover:bg-blue-200 border border-blue-300 transition-all duration-200"
-                onClick={() => {
-                  setStatusFilter(OrderStatusFilter.APPROVED);
-                  setPaymentStatusFilter(PaymentStatusFilter.COMPLETED);
-                  setShippingStatusFilter(ShippingStatusFilter.PENDING);
-                }}
-              >
-                ชำระแล้วรอส่ง
-              </button>
-              <button
-                type="button"
-                className="ml-3 px-3 py-1.5 rounded-lg bg-blue-100 text-blue-700 text-xs font-semibold hover:bg-blue-200 border border-blue-300 transition-all duration-200"
-                onClick={() => {
-                  setStatusFilter(OrderStatusFilter.SHIPPING);
-                  setPaymentStatusFilter(PaymentStatusFilter.COMPLETED);
-                  setShippingStatusFilter(ShippingStatusFilter.PENDING);
-                }}
-              >
-                เก็บปลายทางรอส่ง
-              </button>
-              {/* Active filters count */}
-              {(statusFilter !== OrderStatusFilter.ALL || paymentStatusFilter !== PaymentStatusFilter.ALL || shippingStatusFilter !== ShippingStatusFilter.ALL) && (
-                <span className="ml-2 inline-flex items-center justify-center w-5 h-5 text-xs bg-blue-500 text-white rounded-full">
-                  {[
-                    statusFilter !== OrderStatusFilter.ALL,
-                    paymentStatusFilter !== PaymentStatusFilter.ALL,
-                    shippingStatusFilter !== ShippingStatusFilter.ALL
-                  ].filter(Boolean).length}
-                </span>
-              )}
-            </h3>
+              
+              {/* Quick Filter Buttons */}
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className="px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg text-xs font-semibold border transition-all duration-200
+                    bg-white text-gray-700 hover:bg-gray-50 border-gray-300
+                    dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700 dark:border-gray-600
+                    hover:shadow-md transform hover:scale-105"
+                  onClick={() => {
+                    setStatusFilter(OrderStatusFilter.ALL);
+                    setPaymentStatusFilter(PaymentStatusFilter.ALL);
+                    setShippingStatusFilter(ShippingStatusFilter.ALL);
+                  }}
+                >
+                  ทั้งหมด
+                </button>
+                <button
+                  type="button"
+                  className="px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg text-xs font-semibold border transition-all duration-200
+                    bg-blue-100 text-blue-700 hover:bg-blue-200 border-blue-300
+                    dark:bg-blue-900 dark:text-blue-200 dark:hover:bg-blue-800 dark:border-blue-700
+                    hover:shadow-md transform hover:scale-105"
+                  onClick={() => {
+                    setStatusFilter(OrderStatusFilter.APPROVED);
+                    setPaymentStatusFilter(PaymentStatusFilter.COMPLETED);
+                    setShippingStatusFilter(ShippingStatusFilter.PENDING);
+                  }}
+                >
+                  ชำระแล้วรอส่ง
+                </button>
+                <button
+                  type="button"
+                  className="px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg text-xs font-semibold border transition-all duration-200
+                    bg-blue-100 text-blue-700 hover:bg-blue-200 border-blue-300
+                    dark:bg-blue-900 dark:text-blue-200 dark:hover:bg-blue-800 dark:border-blue-700
+                    hover:shadow-md transform hover:scale-105"
+                  onClick={() => {
+                    setStatusFilter(OrderStatusFilter.SHIPPING);
+                    setPaymentStatusFilter(PaymentStatusFilter.COMPLETED);
+                    setShippingStatusFilter(ShippingStatusFilter.PENDING);
+                  }}
+                >
+                  เก็บปลายทางรอส่ง
+                </button>
+              </div>
+            </div>
             
             {/* Toggle Button */}
             <button
               onClick={() => setIsFilterCollapsed(!isFilterCollapsed)}
-              className="flex items-center space-x-2 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 rounded-lg transition-all duration-200 border border-gray-300 dark:border-gray-600"
+              className="flex items-center justify-center sm:justify-start space-x-2 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 rounded-lg transition-all duration-200 border border-gray-300 dark:border-gray-600 whitespace-nowrap"
             >
-              <span>{isFilterCollapsed ? 'แสดงตัวกรอง' : 'ซ่อนตัวกรอง'}</span>
+              <span className="hidden sm:inline">{isFilterCollapsed ? 'แสดงตัวกรอง' : 'ซ่อนตัวกรอง'}</span>
+              <span className="sm:hidden">{isFilterCollapsed ? 'แสดง' : 'ซ่อน'}</span>
               <svg 
                 className={`w-4 h-4 transform transition-transform duration-200 ${isFilterCollapsed ? 'rotate-180' : ''}`} 
                 fill="none" 
