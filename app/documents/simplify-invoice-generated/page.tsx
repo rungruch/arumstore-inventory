@@ -79,13 +79,20 @@ export default function DocumentAutoDownload(): JSX.Element {
         const rawtotalDiscount: number = transactionData.items?.reduce((acc: number, product: TransactionItem) => 
           acc + (product.quantity || 0) * (product.discount || 0), 0) || 0;
       
-        // Format date from Firestore timestamp
-        const formattedDate: string = transactionData.created_date ? 
-          new Date(transactionData.created_date.toDate()).toLocaleString('th-TH', {
-            year: 'numeric',
-            month: 'long',
-            day: 'numeric',
-          }) : "-";
+        // // Format date from Firestore timestamp
+        // const formattedDate: string = transactionData.created_date ? 
+        //   new Date(transactionData.created_date.toDate()).toLocaleString('th-TH', {
+        //     year: 'numeric',
+        //     month: 'long',
+        //     day: 'numeric',
+        //   }) : "-";
+
+        // Format date use now date
+        const formattedDate: string = new Date(Date.now()).toLocaleDateString('th-TH', {
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric',
+        });
 
          // Check if company details exist, if not, use fallback values
         if (!companyDetails || Object.keys(companyDetails).length === 0) {
