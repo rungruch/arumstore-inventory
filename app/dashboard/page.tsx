@@ -8,7 +8,8 @@ import {
   getMonthlyIncomeByDate,
   getDailyIncomeSummary,
   getYearlySales,
-  getCachedProductCountByWarehouse
+  getCachedProductCountByWarehouse,
+  getDailyIncomeSummaryConfirmed
 } from "@/app/firebase/firestoreStats";
 import { 
   LineChart, 
@@ -41,6 +42,7 @@ const DashboardPage = () => {
   // State for summary cards
   const [summary, setSummary] = useState({
     todaySales: 0,
+    todaySalesConfirmed: 0,
     monthlySales: 0,
     totalSales: 0,
     inventoryValue: 0,
@@ -63,27 +65,28 @@ const DashboardPage = () => {
         // Get current month and year
         const now = new Date();
         setCurrentMonth(`${now.toLocaleString('th-TH', { month: 'short' })} ${now.getFullYear() + 543}`);
-        
+
         // Fetch daily sales for today
         const todaySales = await getDailyIncomeSummary(now);
-        
+        const todaySalesConfirmed = await getDailyIncomeSummaryConfirmed(now);
+
         // Fetch sales chart data - last 3 months
         const salesSummary = await getPeriodMonthlyIncomeSummary(3);
         setSalesChart(salesSummary.map((m) => ({ 
           name: m.month.substring(0, 3), 
           value: m.totalIncome 
         })).reverse());
-        
+
         // Fetch top selling products for this month
         const top = await getTopSellingProducts(now, 10);
         setTopProducts(top);
-        
+
         // Fetch summary for this month
         const monthly = await getMonthlyIncomeByDate(now);
-        
+
         // Fetch yearly sales total for the current year
         const yearly = await getYearlySales(now.getFullYear());
-        
+
         // Fetch warehouse inventory data for pie chart
         const warehouseData = await getCachedProductCountByWarehouse();
         setPieChartData(warehouseData.map((item: { warehouse_name: any; count: any; totalIncome: any; }) => ({
@@ -92,9 +95,9 @@ const DashboardPage = () => {
           value_income: item.totalIncome
         })));
 
-        
         setSummary({
           todaySales: todaySales.totalIncome,
+          todaySalesConfirmed: todaySalesConfirmed.totalIncome,
           monthlySales: monthly.allIncome,
           totalSales: yearly, // Now using the yearly sales instead of monthly
           inventoryValue: warehouseData.reduce((sum: any, w: { count: any; }) => sum + w.count, 0),
@@ -139,12 +142,20 @@ const DashboardPage = () => {
       </div>
       
       {/* Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6 mb-6">
         <div className="bg-white dark:bg-zinc-800 rounded-xl p-5 shadow-md hover:shadow-lg transition-all duration-300 border border-gray-100 dark:border-gray-700">
-          <span className="text-gray-500 dark:text-gray-400 text-sm font-medium mb-2 block">ยอดขายวันนี้</span>
+          <span className="text-gray-500 dark:text-gray-400 text-sm font-medium mb-2 block">ยอดขายวันนี้ (ทั้งหมด)</span>
           <div className="flex items-center">
             <BadgeDollarSign className="mr-3 text-blue-500 dark:text-blue-400" size={20} />
             <span className="text-2xl font-bold text-gray-800 dark:text-white">{loading ? "-" : formatCurrency(summary.todaySales)}</span>
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-zinc-800 rounded-xl p-5 shadow-md hover:shadow-lg transition-all duration-300 border border-gray-100 dark:border-gray-700">
+          <span className="text-gray-500 dark:text-gray-400 text-sm font-medium mb-2 block">ยอดขายวันนี้ (ยืนยันแล้ว)</span>
+          <div className="flex items-center">
+            <BadgeDollarSign className="mr-3 text-green-500 dark:text-green-400" size={20} />
+            <span className="text-2xl font-bold text-gray-800 dark:text-white">{loading ? "-" : formatCurrency(summary.todaySalesConfirmed)}</span>
           </div>
         </div>
         

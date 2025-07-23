@@ -98,6 +98,75 @@ import {
     }
   }
 
+    export async function getDailyIncomeSummaryConfirmed(date: Date = new Date()): Promise<{
+    totalIncome: number;
+    transactionCount: number;
+    itemCount: number;
+  }> {
+    // Calculate the start and end of the day (midnight to 11:59:59 PM)
+    const startOfDay = new Date(date);
+    startOfDay.setHours(0, 0, 0, 0);
+
+    const endOfDay = new Date(date);
+    endOfDay.setHours(23, 59, 59, 999);
+
+    try {
+      // Create base query conditions
+      let conditions = [
+        where("transaction_type", "==", TransactionType.SELL),
+        where("created_date", ">=", startOfDay),
+        where("created_date", "<=", endOfDay),
+        where("status", "not-in", [OrderStatus.PENDING, OrderStatus.CANCELLED])
+      ];
+
+      const q = query(
+        collection(db, "transactions"),
+        ...conditions,
+        orderBy("created_date", "desc")
+      );
+
+      const querySnapshot = await getDocs(q);
+
+      let totalIncome = 0;
+      let transactionCount = 0;
+      let itemCount = 0;
+
+      // Process each transaction
+      querySnapshot.forEach(doc => {
+        const transaction = doc.data();
+        transactionCount++;
+
+        // Skip if items array is not defined
+        if (!transaction.items || !Array.isArray(transaction.items)) {
+          return;
+        }
+
+        // Process each item in the transaction
+        transaction.items.forEach(item => {
+          const subtotal = item.subtotal || 0;
+          const quantity = item.quantity || 0;
+
+          totalIncome += subtotal;
+          itemCount += quantity;
+        });
+      });
+
+      return {
+        totalIncome,
+        transactionCount,
+        itemCount
+      };
+
+    } catch (error) {
+      console.error("Error calculating daily income summary (confirmed only):", error);
+      return {
+        totalIncome: 0,
+        transactionCount: 0,
+        itemCount: 0
+      };
+    }
+  }
+
   /**
    * Calculate monthly income by SKU from sell transactions
    * @param {Date} date - The month to calculate income for (any date within the month)
