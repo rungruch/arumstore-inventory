@@ -185,6 +185,18 @@ const chunkItems = (items: any[], size: number) => {
   return chunks;
 };
 
+// Resolve image source (uses pre-fetched base64 if provided)
+const resolveImageSrc = (item: any) => {
+  if (!item) return undefined;
+  // Prefer pre-fetched base64 data, fallback to original URL
+  return item.imageData || item.imageUrl || undefined;
+};
+
+// Check if item has image loading error
+const hasImageError = (item: any) => {
+  return item?.imageError === true;
+};
+
 // Create Document Component
 const QuotationDocument = ({ data }: { data: any }) => {
   const itemsPerPage = 6;
@@ -308,14 +320,24 @@ const QuotationDocument = ({ data }: { data: any }) => {
             <Text style={styles.tableCol1}>{pageIndex * itemsPerPage + index + 1}</Text>
             <View style={styles.tableCol2_data}>
               <View style={styles.imageContainer}>
-                {item.imageUrl ? (
-                  <Image 
-                    src={item.imageUrl}
+                {resolveImageSrc(item) && !hasImageError(item) ? (
+                  <Image
+                    src={resolveImageSrc(item)}
                     style={styles.productImage}
                     cache={false}
                   />
                 ) : (
-                  <View style={styles.productImage} />
+                  <View style={[styles.productImage, { 
+                    border: '1px solid #ddd', 
+                    display: 'flex', 
+                    alignItems: 'center', 
+                    justifyContent: 'center',
+                    backgroundColor: '#f9f9f9'
+                  }]}>
+                    <Text style={{ fontSize: 6, color: '#666' }}>
+                      {hasImageError(item) ? 'ไม่พบรูป' : 'ไม่มีรูป'}
+                    </Text>
+                  </View>
                 )}
               </View>
             </View>

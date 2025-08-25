@@ -6,6 +6,7 @@ import { getSellTransactionByTransactionId, getCompanyDetails } from "@/app/fire
 import ReceiptDocument from "@/components/template/QuotationDocument";
 import { pdf } from '@react-pdf/renderer';
 import { bahttext } from "bahttext";
+import { prefetchDocumentImages } from "@/lib/pdf-image-utils";
 import {Item, DocumentData, TransactionItem, TransactionData} from '@/components/interface';
 
 export default function DocumentAutoDownload(): JSX.Element {
@@ -164,8 +165,11 @@ export default function DocumentAutoDownload(): JSX.Element {
           }
         };
 
-        // Generate the PDF blob
-        const blob = await pdf(<ReceiptDocument data={documentData} />).toBlob();
+        // Prefetch all images before generating PDF
+        const documentDataWithImages = await prefetchDocumentImages(documentData);
+
+        // Generate the PDF blob with prefetched images
+        const blob = await pdf(<ReceiptDocument data={documentDataWithImages} />).toBlob();
 
         // Create a URL for the Blob
         const url = URL.createObjectURL(blob);

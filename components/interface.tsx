@@ -51,6 +51,9 @@ export interface StoreInfo {
     total: number;
     imageUrl?: string;
     discount?: number;
+    // Image prefetch fields (added for PDF image handling)
+    imageData?: string;  // Base64 data URI for prefetched images
+    imageError?: boolean; // Flag for failed image loads
   }
   
   export interface Totals {
