@@ -6,6 +6,7 @@ import Modal from "@/components/modal";
 import LoadingModal from "@/components/loading-modal";
 import { ModalTitle } from '@/components/enum'
 import { getFile, uploadFile } from "@/app/firebase/storage";
+import { compressImage, compressionPresets, formatFileSize } from "@/lib/image-compression";
 import {
     Timestamp
   } from "firebase/firestore";
@@ -22,6 +23,8 @@ import { ProductStatus } from "@/app/firebase/enum";
     const [uploaded, setUploaded] = useState("");
     const inputRef = useRef<HTMLInputElement | null>(null);
     const [imageUploading, setimageUploading] = useState(false);
+    const [isCompressing, setIsCompressing] = useState(false);
+    const [originalFileSize, setOriginalFileSize] = useState<number>(0);
     const [categories, setCategories] = useState<any>([]);
     const [warehouses, setWarehouses] = useState<any>([]);
 
@@ -98,6 +101,50 @@ import { ProductStatus } from "@/app/firebase/enum";
                 title: ModalTitle.ERROR,
                 message: `ไม่สามารถสร้างรหัสสินค้าได้: ${error instanceof Error ? error.message : String(error)}`,
             });
+        }
+    };
+
+    // Handle file selection with compression
+    const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) {
+            setSelectedFile(null);
+            setOriginalFileSize(0);
+            return;
+        }
+
+        // Check if file is an image
+        if (!file.type.startsWith('image/')) {
+            setModalState({
+                isOpen: true,
+                title: ModalTitle.ERROR,
+                message: "กรุณาเลือกไฟล์รูปภาพเท่านั้น",
+            });
+            return;
+        }
+
+        // Store original file size
+        setOriginalFileSize(file.size);
+
+        try {
+            setIsCompressing(true);
+            
+            // Compress the image using product preset
+            const compressedFile = await compressImage(file, compressionPresets.product);
+            
+            setSelectedFile(compressedFile);
+        } catch (error) {
+            console.error('Image compression failed:', error);
+            
+            // If compression fails, use original file but show warning
+            setSelectedFile(file);
+            setModalState({
+                isOpen: true,
+                title: ModalTitle.WARNING,
+                message: "ไม่สามารถบีบอัดรูปภาพได้ จะใช้ไฟล์ต้นฉบับ",
+            });
+        } finally {
+            setIsCompressing(false);
         }
     };
 
@@ -268,25 +315,53 @@ import { ProductStatus } from "@/app/firebase/enum";
                 warehouse: "คลังสินค้าหลัก",
             });
             setSelectedFile(null);
+            setOriginalFileSize(0);
+            setIsCompressing(false);
             setUploaded("");
             generateSKU();
             setLoadingModalState({ isOpen: false, title: "", message: "" });
+            
+            // Success - show success modal or navigate
+            setModalState({
+                isOpen: true,
+                title: ModalTitle.SUCCESS,
+                message: "เพิ่มสินค้าสำเร็จ!",
+            });
+            
         } catch (error) {
             setValidationError("เกิดข้อผิดพลาด: " + String(error));
+            
+            // Create user-friendly error message
+            let errorMessage = "เกิดข้อผิดพลาดในการบันทึกข้อมูล";
+            if (error instanceof Error) {
+                if (error.message.includes("network")) {
+                    errorMessage = "ไม่สามารถเชื่อมต่ออินเทอร์เน็ตได้ กรุณาตรวจสอบการเชื่อมต่อและลองใหม่";
+                } else if (error.message.includes("permission")) {
+                    errorMessage = "ไม่มีสิทธิ์ในการบันทึกข้อมูล กรุณาติดต่อผู้ดูแลระบบ";
+                } else if (error.message.includes("duplicate") || error.message.includes("exists")) {
+                    errorMessage = "รหัสสินค้านี้มีอยู่ในระบบแล้ว กรุณาใช้รหัสอื่น";
+                } else {
+                    errorMessage = `${error.message}`;
+                }
+            }
+            
             setModalState({
                 isOpen: true,
                 title: ModalTitle.ERROR,
-                message: `${error instanceof Error ? error.message : String(error)}`,
+                message: errorMessage,
             });
             setLoadingModalState({ isOpen: false, title: "", message: "" });
-        } finally {
             setIsSubmitting(false);
-            if (trigger !== undefined && setTrigger !== undefined) {
-                setTrigger(!trigger);
-            }
-            else{
-                router.push("/products");
-            }
+            // Don't navigate or trigger on error - let user see the error modal
+            return;
+        }
+        
+        // Only execute finally block on success
+        setIsSubmitting(false);
+        if (trigger !== undefined && setTrigger !== undefined) {
+            setTrigger(!trigger);
+        } else {
+            router.push("/products");
         }
     };
     
@@ -297,10 +372,21 @@ import { ProductStatus } from "@/app/firebase/enum";
     };
 
     const closeModal = () => {
+        const wasSuccess = modalState.title === ModalTitle.SUCCESS;
+        
         setModalState(prev => ({
             ...prev,
             isOpen: false
         }));
+        
+        // Navigate after successful product creation
+        if (wasSuccess) {
+            if (trigger !== undefined && setTrigger !== undefined) {
+                setTrigger(!trigger);
+            } else {
+                router.push("/products");
+            }
+        }
     };
 
     const handleUpload = async () => {
@@ -382,12 +468,38 @@ import { ProductStatus } from "@/app/firebase/enum";
                 className="border-2 border-dashed border-gray-300 rounded-lg p-6 flex flex-col items-center justify-center cursor-pointer hover:bg-gray-100 transition"
                 onClick={() => inputRef.current?.click()}
             >
-                {selectedFile ? (
-                    <img
-                        src={URL.createObjectURL(selectedFile)}
-                        alt="Selected"
-                        className="w-48 h-48 object-cover rounded-md shadow-md"
-                    />
+                {isCompressing ? (
+                    <div className="flex flex-col items-center">
+                        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mb-3"></div>
+                        <p className="text-gray-600">กำลังบีบอัดรูปภาพ...</p>
+                    </div>
+                ) : selectedFile ? (
+                    <div className="flex flex-col items-center">
+                        <img
+                            src={URL.createObjectURL(selectedFile)}
+                            alt="Selected"
+                            className="w-48 h-48 object-cover rounded-md shadow-md mb-3"
+                        />
+                        <div className="text-center">
+                            <p className="text-sm text-gray-600 mb-1">{selectedFile.name}</p>
+                            <div className="flex items-center gap-2 text-xs text-gray-500">
+                                {originalFileSize > 0 && (
+                                    <>
+                                        <span>ต้นฉบับ: {formatFileSize(originalFileSize)}</span>
+                                        <span>→</span>
+                                    </>
+                                )}
+                                <span className="text-green-600 font-medium">
+                                    บีบอัดแล้ว: {formatFileSize(selectedFile.size)}
+                                </span>
+                                {originalFileSize > 0 && selectedFile.size < originalFileSize && (
+                                    <span className="text-green-600">
+                                        (-{Math.round(((originalFileSize - selectedFile.size) / originalFileSize) * 100)}%)
+                                    </span>
+                                )}
+                            </div>
+                        </div>
+                    </div>
                 ) : (
                     <>
                         <svg
@@ -401,7 +513,7 @@ import { ProductStatus } from "@/app/firebase/enum";
                             <path strokeLinecap="round" strokeLinejoin="round" d="M7 16V4m0 0h10m-10 0l10 10m-5 6v-6m-4 0h8"></path>
                         </svg>
                         <p className="text-gray-600">คลิกหรือลากไฟล์มาวางที่นี่</p>
-                        <p className="text-sm text-gray-400">รองรับไฟล์ .jpg, .png</p>
+                        <p className="text-sm text-gray-400">รองรับไฟล์ .jpg, .png, .webp (จะบีบอัดอัตโนมัติ)</p>
                     </>
                 )}
             </div>
@@ -410,7 +522,8 @@ import { ProductStatus } from "@/app/firebase/enum";
                 type="file"
                 ref={inputRef}
                 className="hidden"
-                onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
+                accept="image/*"
+                onChange={handleFileSelect}
             />
 
             {uploaded && (
