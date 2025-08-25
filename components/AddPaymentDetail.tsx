@@ -1,6 +1,7 @@
 import { useRef, useState, useEffect } from "react";
 import { updatePaymentDetails } from "@/app/firebase/firestore";
 import { getFile, uploadFile } from "@/app/firebase/storage";
+import { compressImage, formatFileSize, compressionPresets } from "@/lib/image-compression";
 import { Timestamp } from 'firebase/firestore';
 import { ModalTitle } from '@/components/enum'
 import { PaymentStatus, PaymentStatusDisplay } from '@/app/firebase/enum';
@@ -54,6 +55,8 @@ export default function PaymentDetailsForm({
     const [error, setError] = useState<string | null>(null);
     const inputRef = useRef<HTMLInputElement | null>(null);
     const [selectedFile, setSelectedFile] = useState<File | null>(null);
+    const [isCompressing, setIsCompressing] = useState(false);
+    const [originalFileSize, setOriginalFileSize] = useState(0);
     const [imageUploading, setimageUploading] = useState(false);
     const [uploaded, setUploaded] = useState(
         currentPaymentDetails?.image || ""
@@ -243,14 +246,27 @@ export default function PaymentDetailsForm({
         }
     };
 
-    const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (file) {
             if (file.size <= 5 * 1024 * 1024) { // 5MB limit
-                setSelectedFile(file);
-                setError(null); // Clear any previous errors
-                // When a new file is selected, clear the uploaded state so form submit will upload new image
-                setUploaded("");
+                try {
+                    setIsCompressing(true);
+                    setOriginalFileSize(file.size);
+                    
+                    // Compress the image using document preset for payment proofs
+                    const compressedFile = await compressImage(file, compressionPresets.document);
+                    
+                    setSelectedFile(compressedFile);
+                    setError(null); // Clear any previous errors
+                    // When a new file is selected, clear the uploaded state so form submit will upload new image
+                    setUploaded("");
+                } catch (compressionError) {
+                    console.error('Image compression failed:', compressionError);
+                    setError('ไม่สามารถบีบอัดรูปภาพได้ กรุณาลองใหม่อีกครั้ง');
+                } finally {
+                    setIsCompressing(false);
+                }
             } else {
                 setError('ขนาดไฟล์ต้องไม่เกิน 5MB');
                 e.target.value = ''; // Clear the input
@@ -513,6 +529,20 @@ export default function PaymentDetailsForm({
                                                         <div>
                                                             <p className="text-sm font-medium text-gray-900 dark:text-gray-100">ภาพที่เลือกใหม่</p>
                                                             <p className="text-xs text-gray-500 dark:text-gray-400">{selectedFile.name}</p>
+                                                            {originalFileSize > 0 && (
+                                                                <div className="flex items-center gap-2 text-xs text-gray-500 mt-1">
+                                                                    <span>ต้นฉบับ: {formatFileSize(originalFileSize)}</span>
+                                                                    <span>→</span>
+                                                                    <span className="text-green-600 font-medium">
+                                                                        บีบอัดแล้ว: {formatFileSize(selectedFile.size)}
+                                                                    </span>
+                                                                    {selectedFile.size < originalFileSize && (
+                                                                        <span className="text-green-600">
+                                                                            (-{Math.round(((originalFileSize - selectedFile.size) / originalFileSize) * 100)}%)
+                                                                        </span>
+                                                                    )}
+                                                                </div>
+                                                            )}
                                                         </div>
                                                     </div>
                                                     <button
@@ -555,44 +585,54 @@ export default function PaymentDetailsForm({
                                         onDrop={handleDrop}
                                     >
                                         <div className="flex flex-col items-center justify-center text-center">
-                                            <div className={`w-12 h-12 rounded-full flex items-center justify-center mb-3 ${
-                                                selectedFile || uploaded 
-                                                    ? 'bg-gray-200 dark:bg-zinc-600' 
-                                                    : 'bg-blue-100 dark:bg-blue-900'
-                                            }`}>
-                                                <svg className={`w-6 h-6 ${
-                                                    selectedFile || uploaded 
-                                                        ? 'text-gray-500 dark:text-gray-400' 
-                                                        : 'text-blue-600 dark:text-blue-400'
-                                                }`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-                                                </svg>
-                                            </div>
-                                            <p className={`font-medium mb-1 ${
-                                                selectedFile || uploaded 
-                                                    ? 'text-gray-700 dark:text-gray-300' 
-                                                    : 'text-blue-700 dark:text-blue-300'
-                                            }`}>
-                                                {isDragging 
-                                                    ? 'วางไฟล์ที่นี่' 
-                                                    : selectedFile || uploaded 
-                                                        ? (newPaymentStatus === PaymentStatus.PENDING_REFUND || newPaymentStatus === PaymentStatus.REFUNDED 
-                                                            ? 'เปลี่ยนหลักฐานการคืนเงิน' 
-                                                            : 'เปลี่ยนรูปภาพ')
-                                                        : (newPaymentStatus === PaymentStatus.PENDING_REFUND || newPaymentStatus === PaymentStatus.REFUNDED 
-                                                            ? 'อัปโหลดหลักฐานการคืนเงิน' 
-                                                            : 'อัปโหลดหลักฐานการชำระเงิน')
-                                                }
-                                            </p>
-                                            <p className="text-sm text-gray-500 dark:text-gray-400">
-                                                {isDragging 
-                                                    ? 'ปล่อยเพื่ออัปโหลดไฟล์'
-                                                    : 'คลิกเพื่อเลือกไฟล์ หรือลากไฟล์มาวางที่นี่'
-                                                }
-                                            </p>
-                                            <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
-                                                รองรับไฟล์ .jpg, .jpeg, .png (ขนาดไม่เกิน 5MB)
-                                            </p>
+                                            {isCompressing ? (
+                                                <>
+                                                    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mb-3"></div>
+                                                    <p className="font-medium text-blue-700 dark:text-blue-300 mb-1">กำลังบีบอัดรูปภาพ...</p>
+                                                    <p className="text-sm text-gray-500 dark:text-gray-400">กรุณารอสักครู่</p>
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <div className={`w-12 h-12 rounded-full flex items-center justify-center mb-3 ${
+                                                        selectedFile || uploaded 
+                                                            ? 'bg-gray-200 dark:bg-zinc-600' 
+                                                            : 'bg-blue-100 dark:bg-blue-900'
+                                                    }`}>
+                                                        <svg className={`w-6 h-6 ${
+                                                            selectedFile || uploaded 
+                                                                ? 'text-gray-500 dark:text-gray-400' 
+                                                                : 'text-blue-600 dark:text-blue-400'
+                                                        }`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                                                        </svg>
+                                                    </div>
+                                                    <p className={`font-medium mb-1 ${
+                                                        selectedFile || uploaded 
+                                                            ? 'text-gray-700 dark:text-gray-300' 
+                                                            : 'text-blue-700 dark:text-blue-300'
+                                                    }`}>
+                                                        {isDragging 
+                                                            ? 'วางไฟล์ที่นี่' 
+                                                            : selectedFile || uploaded 
+                                                                ? (newPaymentStatus === PaymentStatus.PENDING_REFUND || newPaymentStatus === PaymentStatus.REFUNDED 
+                                                                    ? 'เปลี่ยนหลักฐานการคืนเงิน' 
+                                                                    : 'เปลี่ยนรูปภาพ')
+                                                                : (newPaymentStatus === PaymentStatus.PENDING_REFUND || newPaymentStatus === PaymentStatus.REFUNDED 
+                                                                    ? 'อัปโหลดหลักฐานการคืนเงิน' 
+                                                                    : 'อัปโหลดหลักฐานการชำระเงิน')
+                                                        }
+                                                    </p>
+                                                    <p className="text-sm text-gray-500 dark:text-gray-400">
+                                                        {isDragging 
+                                                            ? 'ปล่อยเพื่ออัปโหลดไฟล์'
+                                                            : 'คลิกเพื่อเลือกไฟล์ หรือลากไฟล์มาวางที่นี่'
+                                                        }
+                                                    </p>
+                                                    <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
+                                                        รองรับไฟล์ .jpg, .jpeg, .png (ขนาดไม่เกิน 5MB) - จะบีบอัดอัตโนมัติ
+                                                    </p>
+                                                </>
+                                            )}
                                         </div>
                                     </div>
 

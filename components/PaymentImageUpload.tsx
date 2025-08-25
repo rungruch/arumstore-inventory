@@ -3,6 +3,7 @@
 import { useState, useRef } from "react";
 import { updatePaymentImage } from "@/app/firebase/firestore";
 import { getFile, uploadFile } from "@/app/firebase/storage";
+import { compressImage, compressionPresets, formatFileSize } from "@/lib/image-compression";
 import { Camera, Upload, CheckCircle, AlertCircle, X } from "lucide-react";
 
 interface PaymentImageUploadProps {
@@ -19,12 +20,14 @@ export default function PaymentImageUpload({
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [isCompressing, setIsCompressing] = useState(false);
+  const [originalFileSize, setOriginalFileSize] = useState<number>(0);
   const [showUploader, setShowUploader] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -34,15 +37,34 @@ export default function PaymentImageUpload({
       return;
     }
 
-    // Validate file size (max 5MB)
+    // Validate file size (max 5MB for original)
     if (file.size > 5 * 1024 * 1024) {
       setError('ไฟล์รูปภาพต้องมีขนาดไม่เกิน 5MB');
       return;
     }
 
-    setSelectedFile(file);
-    setPreviewUrl(URL.createObjectURL(file));
-    setError(null);
+    // Store original file size
+    setOriginalFileSize(file.size);
+
+    try {
+      setIsCompressing(true);
+      setError(null);
+      
+      // Compress using document preset (higher quality for payment proofs)
+      const compressedFile = await compressImage(file, compressionPresets.document);
+      
+      setSelectedFile(compressedFile);
+      setPreviewUrl(URL.createObjectURL(compressedFile));
+    } catch (error) {
+      console.error('Image compression failed:', error);
+      
+      // If compression fails, use original file but show warning
+      setSelectedFile(file);
+      setPreviewUrl(URL.createObjectURL(file));
+      setError('ไม่สามารถบีบอัดรูปภาพได้ จะใช้ไฟล์ต้นฉบับ');
+    } finally {
+      setIsCompressing(false);
+    }
   };
 
   const handleUpload = async () => {
@@ -85,6 +107,8 @@ export default function PaymentImageUpload({
     setShowUploader(false);
     setSelectedFile(null);
     setPreviewUrl(null);
+    setOriginalFileSize(0);
+    setIsCompressing(false);
     setError(null);
   };
 
@@ -170,14 +194,19 @@ export default function PaymentImageUpload({
       )}
 
       <div className="space-y-4">
-        {!selectedFile ? (
+        {isCompressing ? (
+          <div className="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg p-6 text-center">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mx-auto mb-3"></div>
+            <p className="text-gray-600 dark:text-gray-300">กำลังบีบอัดรูปภาพ...</p>
+          </div>
+        ) : !selectedFile ? (
           <div
             className="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg p-6 text-center cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
             onClick={() => inputRef.current?.click()}
           >
             <Camera className="w-12 h-12 text-gray-400 mx-auto mb-3" />
             <p className="text-gray-600 dark:text-gray-300 mb-1">คลิกเพื่อเลือกรูปภาพ</p>
-            <p className="text-sm text-gray-500 dark:text-gray-400">รองรับไฟล์ JPG, PNG (ไม่เกิน 5MB)</p>
+            <p className="text-sm text-gray-500 dark:text-gray-400">รองรับไฟล์ JPG, PNG, WebP (จะบีบอัดอัตโนมัติ)</p>
           </div>
         ) : (
           <div className="space-y-3">
@@ -191,12 +220,35 @@ export default function PaymentImageUpload({
                 onClick={() => {
                   setSelectedFile(null);
                   setPreviewUrl(null);
+                  setOriginalFileSize(0);
                 }}
                 className="absolute top-2 right-2 p-1 bg-red-500 hover:bg-red-600 text-white rounded-full transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
+            
+            {/* File size info */}
+            {originalFileSize > 0 && selectedFile && (
+              <div className="text-center text-xs text-gray-500 dark:text-gray-400">
+                <div className="flex items-center justify-center gap-2">
+                  {originalFileSize > 0 && (
+                    <>
+                      <span>ต้นฉบับ: {formatFileSize(originalFileSize)}</span>
+                      <span>→</span>
+                    </>
+                  )}
+                  <span className="text-green-600 font-medium">
+                    บีบอัดแล้ว: {formatFileSize(selectedFile.size)}
+                  </span>
+                  {originalFileSize > 0 && selectedFile.size < originalFileSize && (
+                    <span className="text-green-600">
+                      (-{Math.round(((originalFileSize - selectedFile.size) / originalFileSize) * 100)}%)
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
             
             <div className="flex space-x-2">
               <button

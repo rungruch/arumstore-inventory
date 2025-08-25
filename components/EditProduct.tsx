@@ -5,6 +5,7 @@ import {getProductByID, updateProductbyId, getProductCategory } from "@/app/fire
 import Modal from "@/components/modal";
 import { ModalTitle } from '@/components/enum'
 import { getFile, uploadFile } from "@/app/firebase/storage";
+import { compressImage, formatFileSize, compressionPresets } from "@/lib/image-compression";
 import { Products } from "@/app/firebase/interfaces";
 import LoadingModal from "@/components/loading-modal";
 
@@ -18,6 +19,8 @@ import LoadingModal from "@/components/loading-modal";
     sku: string;
   }) {
     const [selectedFile, setSelectedFile] = useState<File | null>(null);
+    const [isCompressing, setIsCompressing] = useState(false);
+    const [originalFileSize, setOriginalFileSize] = useState(0);
     const [uploaded, setUploaded] = useState("");
     const inputRef = useRef<HTMLInputElement | null>(null);
     const [imageUploading, setimageUploading] = useState(false);
@@ -44,7 +47,30 @@ import LoadingModal from "@/components/loading-modal";
     });
 
     const [validationError, setValidationError] = useState("");
+    const [error, setError] = useState<string | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
+
+    // Handle file selection with compression
+    const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (file) {
+            try {
+                setIsCompressing(true);
+                setOriginalFileSize(file.size);
+                
+                // Compress the image using product preset
+                const compressedFile = await compressImage(file, compressionPresets.product);
+                
+                setSelectedFile(compressedFile);
+                setError(null);
+            } catch (compressionError) {
+                console.error('Image compression failed:', compressionError);
+                setError('ไม่สามารถบีบอัดรูปภาพได้ กรุณาลองใหม่อีกครั้ง');
+            } finally {
+                setIsCompressing(false);
+            }
+        }
+    };
     
     // Modal state
     const [modalState, setModalState] = useState({
@@ -293,12 +319,36 @@ import LoadingModal from "@/components/loading-modal";
                 className="border-2 border-dashed border-gray-300 rounded-lg p-6 flex flex-col items-center justify-center cursor-pointer hover:bg-gray-100 transition"
                 onClick={() => inputRef.current?.click()}
             >
-                {selectedFile ? (
-                    <img
-                        src={URL.createObjectURL(selectedFile)}
-                        alt="Selected"
-                        className="w-48 h-48 object-cover rounded-md shadow-md"
-                    />
+                {isCompressing ? (
+                    <div className="flex flex-col items-center">
+                        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mb-3"></div>
+                        <p className="text-gray-600">กำลังบีบอัดรูปภาพ...</p>
+                    </div>
+                ) : selectedFile ? (
+                    <div className="flex flex-col items-center">
+                        <img
+                            src={URL.createObjectURL(selectedFile)}
+                            alt="Selected"
+                            className="w-48 h-48 object-cover rounded-md shadow-md mb-3"
+                        />
+                        <div className="text-center">
+                            <p className="text-sm text-gray-600 mb-1">{selectedFile.name}</p>
+                            {originalFileSize > 0 && (
+                                <div className="flex items-center gap-2 text-xs text-gray-500">
+                                    <span>ต้นฉบับ: {formatFileSize(originalFileSize)}</span>
+                                    <span>→</span>
+                                    <span className="text-green-600 font-medium">
+                                        บีบอัดแล้ว: {formatFileSize(selectedFile.size)}
+                                    </span>
+                                    {selectedFile.size < originalFileSize && (
+                                        <span className="text-green-600">
+                                            (-{Math.round(((originalFileSize - selectedFile.size) / originalFileSize) * 100)}%)
+                                        </span>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    </div>
                 ) : (
                     <>
                         <svg
@@ -312,7 +362,7 @@ import LoadingModal from "@/components/loading-modal";
                             <path strokeLinecap="round" strokeLinejoin="round" d="M7 16V4m0 0h10m-10 0l10 10m-5 6v-6m-4 0h8"></path>
                         </svg>
                         <p className="text-gray-600">คลิกหรือลากไฟล์มาวางที่นี่</p>
-                        <p className="text-sm text-gray-400">รองรับไฟล์ .jpg, .png</p>
+                        <p className="text-sm text-gray-400">รองรับไฟล์ .jpg, .png (จะบีบอัดอัตโนมัติ)</p>
                     </>
                 )}
             </div>
@@ -321,7 +371,7 @@ import LoadingModal from "@/components/loading-modal";
                 type="file"
                 ref={inputRef}
                 className="hidden"
-                onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
+                onChange={handleFileSelect}
             />
 
             {originalProductData?.sku_image && !uploaded && (

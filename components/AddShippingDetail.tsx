@@ -1,6 +1,7 @@
 import { useRef, useState, useEffect } from "react";
 import { updateShippingDetails, getShippingMethods } from "@/app/firebase/firestore";
 import { getFile, uploadFile } from "@/app/firebase/storage";
+import { compressImage, compressionPresets, formatFileSize } from "@/lib/image-compression";
 import { Timestamp } from 'firebase/firestore';
 import { ModalTitle } from '@/components/enum'
 import { useAuth } from '@/app/contexts/AuthContext';
@@ -57,6 +58,8 @@ export default function ShippingDetailsForm({
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [imageUploading, setimageUploading] = useState(false);
+  const [isCompressing, setIsCompressing] = useState(false);
+  const [originalFileSize, setOriginalFileSize] = useState<number>(0);
   const [uploaded, setUploaded] = useState(
     currentShippingDetails?.image || ""
   );
@@ -96,17 +99,46 @@ export default function ShippingDetailsForm({
     };
   }, [onCancel]);
 
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      if (file.size <= 5 * 1024 * 1024) { // 5MB limit
-        setSelectedFile(file);
-        // When a new file is selected, clear the uploaded state so form submit will upload new image
-        setUploaded("");
-      } else {
-        setError('ขนาดไฟล์ต้องไม่เกิน 5MB');
-        e.target.value = '';
-      }
+    if (!file) {
+      setSelectedFile(null);
+      setOriginalFileSize(0);
+      return;
+    }
+    
+    if (!file.type.startsWith('image/')) {
+      setError('กรุณาเลือกไฟล์รูปภาพเท่านั้น');
+      return;
+    }
+    
+    if (file.size > 5 * 1024 * 1024) { // 5MB limit
+      setError('ขนาดไฟล์ต้องไม่เกิน 5MB');
+      e.target.value = '';
+      return;
+    }
+
+    // Store original file size
+    setOriginalFileSize(file.size);
+
+    try {
+      setIsCompressing(true);
+      setError(null);
+      
+      // Compress using document preset for shipping documents
+      const compressedFile = await compressImage(file, compressionPresets.document);
+      
+      setSelectedFile(compressedFile);
+      setUploaded(""); // Clear uploaded when new file is selected
+    } catch (error) {
+      console.error('Image compression failed:', error);
+      
+      // If compression fails, use original file but show warning
+      setSelectedFile(file);
+      setUploaded("");
+      setError('ไม่สามารถบีบอัดรูปภาพได้ จะใช้ไฟล์ต้นฉบับ');
+    } finally {
+      setIsCompressing(false);
     }
   };
 
@@ -301,12 +333,38 @@ export default function ShippingDetailsForm({
                   onDrop={handleDrop}
                   onDragOver={(e) => e.preventDefault()}
                 >
-                  {selectedFile ? (
-                    <img
-                      src={URL.createObjectURL(selectedFile)}
-                      alt="Selected"
-                      className="w-48 h-48 object-cover rounded-md shadow-md"
-                    />
+                  {isCompressing ? (
+                    <div className="flex flex-col items-center">
+                      <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mb-3"></div>
+                      <p className="text-gray-600">กำลังบีบอัดรูปภาพ...</p>
+                    </div>
+                  ) : selectedFile ? (
+                    <div className="flex flex-col items-center">
+                      <img
+                        src={URL.createObjectURL(selectedFile)}
+                        alt="Selected"
+                        className="w-48 h-48 object-cover rounded-md shadow-md mb-3"
+                      />
+                      <div className="text-center">
+                        <p className="text-sm text-gray-600 mb-1">{selectedFile.name}</p>
+                        <div className="flex items-center gap-2 text-xs text-gray-500">
+                          {originalFileSize > 0 && (
+                            <>
+                              <span>ต้นฉบับ: {formatFileSize(originalFileSize)}</span>
+                              <span>→</span>
+                            </>
+                          )}
+                          <span className="text-green-600 font-medium">
+                            บีบอัดแล้ว: {formatFileSize(selectedFile.size)}
+                          </span>
+                          {originalFileSize > 0 && selectedFile.size < originalFileSize && (
+                            <span className="text-green-600">
+                              (-{Math.round(((originalFileSize - selectedFile.size) / originalFileSize) * 100)}%)
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
                   ) : (
                     <>
                       <svg
@@ -320,7 +378,7 @@ export default function ShippingDetailsForm({
                         <path strokeLinecap="round" strokeLinejoin="round" d="M7 16V4m0 0h10m-10 0l10 10m-5 6v-6m-4 0h8"></path>
                       </svg>
                       <p className="text-gray-600">คลิกหรือลากไฟล์มาวางที่นี่</p>
-                      <p className="text-sm text-gray-400">รองรับไฟล์ .jpg, .png</p>
+                      <p className="text-sm text-gray-400">รองรับไฟล์ .jpg, .png, .webp (จะบีบอัดอัตโนมัติ)</p>
                     </>
                   )}
                 </div>
