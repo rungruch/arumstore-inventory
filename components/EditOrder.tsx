@@ -200,10 +200,10 @@ export default function EditSellOrderForm({
           return;
         }
 
-        setAllDiscountAmount(Number(transactionData.total_discount || 0));
-        setIsDiscountPercent(false); // Always load as fixed amount since we store fixed amounts
-        setOriginalTransactionData(transactionData); // Store original data
-        setOrderState(prev => ({
+  // Load stored absolute discount, then convert to percent after we have product data
+  const storedAbsoluteDiscount = Number(transactionData.total_discount || 0);
+  setOriginalTransactionData(transactionData); // Store original data
+  setOrderState(prev => ({
           ...prev,
           transaction_id: sanitizeValue(transactionData.transaction_id) || actualTransactionId,
           transaction_type: sanitizeValue(transactionData.transaction_type),
@@ -227,6 +227,29 @@ export default function EditSellOrderForm({
         }));
         let transformedItemData = await transformItemData(transactionData.items);
         setProducts(transformedItemData)
+
+        // Convert absolute discount -> percent (one-time) if base sum > 0
+        try {
+          const absoluteDiscount = storedAbsoluteDiscount;
+          const baseSum = transformedItemData.reduce((acc: number, it: any) => {
+            const qty = Number(it.quantity || 0);
+            const price = Number(it.price || 0);
+            return acc + qty * price;
+          }, 0);
+
+          if (baseSum > 0 && absoluteDiscount > 0) {
+            const percent = (absoluteDiscount / baseSum) * 100;
+            setAllDiscountAmount(Number(percent.toFixed(2)));
+            setIsDiscountPercent(true);
+          } else {
+            setAllDiscountAmount(absoluteDiscount);
+            setIsDiscountPercent(false);
+          }
+        } catch (err) {
+          setAllDiscountAmount(storedAbsoluteDiscount);
+          setIsDiscountPercent(false);
+        }
+
         setisCreateContactDisabled(!!transactionData.client_id); // Disable contact creation if client_id exists
       } else {
         // Handle case where no transaction ID is provided
@@ -939,7 +962,7 @@ ${(totalDifference !== 0 || discountDifference !== 0) ? '⚠️ การเป�
             products={products} // Pass loaded products
             setProducts={setProducts} // Pass setProducts to allow ProductSection to update them
             initialTotalDiscount={allDiscountAmount}
-            initialIsPercentDiscount={false} // Default to fixed amount since no type field exists
+            initialIsPercentDiscount={true} // Default to fixed amount since no type field exists
           />
 
           <div className="mt-4">

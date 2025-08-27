@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { getAllActiveProducts } from "@/app/firebase/firestore";
 import {VatType} from "@/app/firebase/enum";
 import { X, Plus, Search, ShoppingCart } from 'lucide-react';
@@ -62,6 +62,7 @@ interface ProductSectionProps {
     initialIsPercentDiscount !== undefined ? initialIsPercentDiscount : false
   );
   const [calculatedTotalDiscount, setCalculatedTotalDiscount] = useState<number>(0);
+  const convertedInitialRef = React.useRef<boolean>(false);
   
   // Client-side search state
   const [allProducts, setAllProducts] = useState<ProductData[]>([]);
@@ -187,6 +188,29 @@ interface ProductSectionProps {
       setIsPercentDiscount(initialIsPercentDiscount);
     }
   }, [initialIsPercentDiscount]);
+
+  // After products are initialized, if parent provided an absolute initialTotalDiscount
+  // but intends percent mode (initialIsPercentDiscount === true), convert once.
+  const _convertedInitial = useRef(false);
+  useEffect(() => {
+    if (_convertedInitial.current) return;
+    if (initialTotalDiscount === undefined) return;
+    if (!initialIsPercentDiscount) return;
+
+    const base = products.reduce((acc, p) => acc + (p.total || 0), 0);
+    if (base <= 0) {
+      _convertedInitial.current = true;
+      return;
+    }
+
+    const percent = (Number(initialTotalDiscount) / base) * 100;
+    const rounded = Number(percent.toFixed(2));
+  setTotalDiscount(rounded);
+  setTotalDiscountInput(rounded.toString());
+  setIsPercentDiscount(true);
+  _convertedInitial.current = true;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [products]);
 
   useEffect(() => {
     // Reset products when warehouseName changes

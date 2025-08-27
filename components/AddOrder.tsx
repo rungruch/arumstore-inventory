@@ -169,7 +169,7 @@ export default function AddSellOrderForm({
     ]);
     
   const [allDiscountAmount, setAllDiscountAmount] = useState<number>(0);
-  const [isDiscountPercent, setIsDiscountPercent] = useState<boolean>(false);
+  const [isDiscountPercent, setIsDiscountPercent] = useState<boolean>(true);
 
   useEffect(() => {
     const fetchData = async (): Promise<void> => {
