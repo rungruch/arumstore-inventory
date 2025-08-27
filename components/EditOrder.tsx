@@ -157,10 +157,18 @@ export default function EditSellOrderForm({
   const [validationError, setValidationError] = useState<string>("");
   const [isCreateContactDisabled, setisCreateContactDisabled] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [lastSubmitTime, setLastSubmitTime] = useState<number>(0);
   const [modalState, setModalState] = useState<ModalState>({
     isOpen: false,
     title: "",
     message: "",
+  });
+
+  const [confirmModalState, setConfirmModalState] = useState({
+    isOpen: false,
+    title: "",
+    message: "",
+    onConfirm: () => {},
   });
 
   const [contactSuggestions, setContactSuggestions] = useState<any[]>([]);
@@ -412,7 +420,12 @@ export default function EditSellOrderForm({
     setIsDiscountPercent(isPercentDiscount);
   };
 
-  const handleSave = async (): Promise<void> => { // This will become handleUpdate
+  const handleSaveConfirmation = (): void => {
+    // Prevent showing confirmation modal if another modal is open or already submitting
+    if (modalState.isOpen || isSubmitting) {
+      return;
+    }
+    
     if (!orderState.transaction_id.trim()) {
       setValidationError("ไม่พบรหัสรายการสำหรับแก้ไข");
       setModalState({
@@ -444,9 +457,48 @@ export default function EditSellOrderForm({
       return;
     }
 
+    // Show confirmation modal
+    const originalTotal = originalTransactionData?.total_amount || 0;
+    const originalDiscount = originalTransactionData?.total_discount || 0;
+    const newTotal = totalOrderAmount;
+    const newDiscount = totalDiscountAmount;
+    
+    const totalDifference = newTotal - originalTotal;
+    const discountDifference = newDiscount - originalDiscount;
+    
+    const totalDifferenceText = totalDifference > 0 ? `+${totalDifference.toLocaleString()}` : `${totalDifference.toLocaleString()}`;
+    const discountDifferenceText = discountDifference > 0 ? `+${discountDifference.toLocaleString()}` : `${discountDifference.toLocaleString()}`;
+    
+    const totalChangeColor = totalDifference > 0 ? "เพิ่มขึ้น" : totalDifference < 0 ? "ลดลง" : "ไม่เปลี่ยนแปลง";
+    const discountChangeColor = discountDifference > 0 ? "เพิ่มขึ้น" : discountDifference < 0 ? "ลดลง" : "ไม่เปลี่ยนแปลง";
+    
+    const comparisonMessage = `คุณต้องการบันทึกการแก้ไขรายการขายนี้หรือไม่?
+
+📊 เปรียบเทียบยอดรวม:
+• ยอดเดิม: ${originalTotal.toLocaleString()} บาท
+• ยอดใหม่: ${newTotal.toLocaleString()} บาท
+• ความแตกต่าง: ${totalDifferenceText} บาท (${totalChangeColor})
+
+💰 เปรียบเทียบส่วนลด:
+• ส่วนลดเดิม: ${originalDiscount.toLocaleString()} บาท
+• ส่วนลดใหม่: ${newDiscount.toLocaleString()} บาท${newTotal > 0 ? ` (${((newDiscount / (totalOrderAmountNoVat + newDiscount)) * 100).toFixed(1)}%)` : ''}
+• ความแตกต่าง: ${discountDifferenceText} บาท (${discountChangeColor})
+
+${(totalDifference !== 0 || discountDifference !== 0) ? '⚠️ การเปลี่ยนแปลงนี้จะส่งผลต่อยอดขายและสต็อกสินค้า' : '✅ ไม่มีการเปลี่ยนแปลงยอดรวมและส่วนลด'}`;
+    
+    setConfirmModalState({
+      isOpen: true,
+      title: ModalTitle.CONFIRM,
+      message: comparisonMessage,
+      onConfirm: handleSave,
+    });
+  };
+
+  const handleSave = async (): Promise<void> => { // This will become handleUpdate
     try {
       setIsSubmitting(true);
       setValidationError("");
+      setConfirmModalState(prev => ({ ...prev, isOpen: false })); // Close confirmation modal
 
       // Create a new edit history entry to record this change
       const newEditHistoryEntry: OrderHistoryEntry = {
@@ -557,6 +609,14 @@ export default function EditSellOrderForm({
 
   const handleFormSubmit = async (e: FormEvent<HTMLFormElement>): Promise<void> => {
     e.preventDefault();
+    
+    // Prevent multiple submissions and debounce rapid clicks
+    const now = Date.now();
+    if (isSubmitting || (now - lastSubmitTime < 1000)) { // 1 second debounce
+      return;
+    }
+    setLastSubmitTime(now);
+    
     try {
       if(orderState.client_id === "" && orderState.client_name.trim() !== ""){
         let contacts: any = await getContactsByName(orderState.client_name);
@@ -580,13 +640,22 @@ export default function EditSellOrderForm({
         title: ModalTitle.ERROR,
         message: `${error instanceof Error ? error.message : String(error)}`,
       });
-    } finally {
-      await handleSave(); // This will call the (soon to be) update logic
+      return; // Stop here if there's an error
     }
+    
+    // Only proceed to confirmation if no errors occurred
+    handleSaveConfirmation(); // This will call the confirmation logic
   };
 
   const closeModal = (): void => {
     setModalState(prev => ({
+      ...prev,
+      isOpen: false
+    }));
+  };
+
+  const closeConfirmModal = (): void => {
+    setConfirmModalState(prev => ({
       ...prev,
       isOpen: false
     }));
@@ -623,6 +692,16 @@ export default function EditSellOrderForm({
         title={modalState.title} 
         message={modalState.message}
       />
+      
+      {/* Confirmation Modal */}
+      <Modal 
+        isOpen={confirmModalState.isOpen} 
+        onClose={closeConfirmModal} 
+        onConfirm={confirmModalState.onConfirm}
+        title={ModalTitle.CONFIRM} 
+        message={confirmModalState.message}
+      />
+
       <div className="p-4 rounded-lg shadow-lg w-full mx-auto bg-white dark:bg-zinc-800">
         <h1 className="text-xl font-semibold mb-4">แก้ไขรายการขาย</h1> {/* Changed title */}
         <form onSubmit={handleFormSubmit}>
