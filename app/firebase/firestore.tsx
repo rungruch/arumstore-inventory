@@ -1604,6 +1604,30 @@ export const updateShippingDetails = async (
   });
 };
 
+// update shipping image only no status change
+export const updateShippingImageOnly = async (
+  transactionId: string, 
+  image: string,
+) => {
+  return await runTransaction(db, async (transaction) => {
+    const transactionRef = doc(db, "transactions", transactionId);
+    const transactionSnap = await transaction.get(transactionRef);
+
+    if (!transactionSnap.exists()) {
+      throw new Error(`Transaction with ID "${transactionId}" not found`);
+    }
+
+    // Update the transaction with shipping image only
+    transaction.update(transactionRef, {
+      shipping_details: {
+        ...transactionSnap.data().shipping_details,
+        image: image
+      },
+      updated_date: Timestamp.now()
+    });
+  });
+}
+
 export const updatePaymentDetails = async (
   transactionId: string, 
   payment_status: string,

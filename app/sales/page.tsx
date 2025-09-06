@@ -1,8 +1,8 @@
 "use client";
 
-import { getSellTransactionPaginated, getTotalSellTransactionCount, getSellTransactionbyName, updateOrderTransactionStatus, getSellTransactionsByDate, deleteSellTransaction } from "@/app/firebase/firestore";
+import { getTotalSellTransactionCount, getSellTransactionbyName, updateOrderTransactionStatus, getSellTransactionsByDate, deleteSellTransaction, updateShippingImageOnly } from "@/app/firebase/firestore";
 import { getSellTransactionPaginatedSimple } from "@/app/firebase/firestorePagination";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import FlexTable from "@/components/FlexTable";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import AddOrderPopup from "@/components/AddOrder";
@@ -19,6 +19,9 @@ import ProtectedRoute from "@/components/ProtectedRoute";
 import { useAuth } from '@/app/contexts/AuthContext';
 import { useUserActivity } from "@/hooks/useUserActivity";
 import { generateEncryptedTrackingUrl } from "@/lib/encryption-utils";
+import { getFile, uploadFile } from "@/app/firebase/storage";
+import { compressImage, compressionPresets, formatFileSize } from "@/lib/image-compression";
+import { toast, Toaster } from 'react-hot-toast';
 
 interface ModalState {
   isOpen: boolean;
@@ -105,6 +108,30 @@ export default function salesPage() {
     currentPaymentDetails: undefined
   });
   const [hoveredPayment, setHoveredPayment] = useState<string | null>(null);
+  const [packingModal, setPackingModal] = useState<{
+    isOpen: boolean;
+    orders: any[];
+    loading: boolean;
+    currentIndex: number;
+    scannedItems: { [key: string]: number }; // product_sku -> quantity
+    barcodeInput: string;
+    packingImage: string | null;
+    uploadingImage: boolean;
+    showImageUpload: boolean;
+  }>({
+    isOpen: false,
+    orders: [],
+    loading: false,
+    currentIndex: 0,
+    scannedItems: {},
+    barcodeInput: '',
+    packingImage: null,
+    uploadingImage: false,
+    showImageUpload: false
+  });
+
+  const barcodeInputRef = useRef<HTMLInputElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
 
   // Fetch initial data on component mount
   useEffect(() => {
@@ -287,7 +314,6 @@ export default function salesPage() {
 
   // Update the function to open shipping details modal with current details
   const openShippingDetailsModal = (transactionId: string, shipping_method: string, currentShippingAddress: any, currentShippingDetails?: any) => {
-    console.log(currentShippingAddress);
     setShippingDetailsModal({
       isOpen: true,
       transactionId: transactionId,
@@ -331,6 +357,293 @@ export default function salesPage() {
 
   // Toggle Add Category Popup
   const togglePopup = () => setShowPopup(!showPopup);
+
+  // Toggle Packing Modal
+  const togglePackingModal = async () => {
+    if (!packingModal.isOpen) {
+      setPackingModal({ 
+        isOpen: true, 
+        orders: [], 
+        loading: true, 
+        currentIndex: 0,
+        scannedItems: {},
+        barcodeInput: '',
+        packingImage: null,
+        uploadingImage: false,
+        showImageUpload: false
+      });
+      try {
+        // Fetch orders that are approved, payment completed, and shipping pending
+        const result = await getSellTransactionPaginatedSimple(
+          1, 
+          100, // Get up to 100 orders for packing
+          OrderStatusFilter.APPROVED, 
+          PaymentStatusFilter.COMPLETED, 
+          ShippingStatusFilter.PENDING
+        );
+        setPackingModal({ 
+          isOpen: true, 
+          orders: result.data, 
+          loading: false, 
+          currentIndex: 0,
+          scannedItems: {},
+          barcodeInput: '',
+          packingImage: null,
+          uploadingImage: false,
+          showImageUpload: false
+        });
+      } catch (error) {
+        console.error("Error fetching packing orders:", error);
+        setPackingModal({ 
+          isOpen: true, 
+          orders: [], 
+          loading: false, 
+          currentIndex: 0,
+          scannedItems: {},
+          barcodeInput: '',
+          packingImage: null,
+          uploadingImage: false,
+          showImageUpload: false
+        });
+      }
+    } else {
+      setPackingModal({ 
+        isOpen: false, 
+        orders: [], 
+        loading: false, 
+        currentIndex: 0,
+        scannedItems: {},
+        barcodeInput: '',
+        packingImage: null,
+        uploadingImage: false,
+        showImageUpload: false
+      });
+    }
+  };
+
+  const closePackingModal = () => {
+    setPackingModal({ 
+      isOpen: false, 
+      orders: [], 
+      loading: false, 
+      currentIndex: 0,
+      scannedItems: {},
+      barcodeInput: '',
+      packingImage: null,
+      uploadingImage: false,
+      showImageUpload: false
+    });
+  };
+
+  const goToNextOrder = () => {
+    setPackingModal(prev => ({
+      ...prev,
+      currentIndex: prev.currentIndex < prev.orders.length - 1 ? prev.currentIndex + 1 : 0,
+      scannedItems: {},
+      barcodeInput: '',
+      packingImage: null,
+      showImageUpload: false
+    }));
+    // Focus barcode input when switching orders
+    setTimeout(() => {
+      barcodeInputRef.current?.focus();
+    }, 100);
+  };
+
+  const goToPrevOrder = () => {
+    setPackingModal(prev => ({
+      ...prev,
+      currentIndex: prev.currentIndex > 0 ? prev.currentIndex - 1 : prev.orders.length - 1,
+      scannedItems: {},
+      barcodeInput: '',
+      packingImage: null,
+      showImageUpload: false
+    }));
+    // Focus barcode input when switching orders
+    setTimeout(() => {
+      barcodeInputRef.current?.focus();
+    }, 100);
+  };
+
+  // Barcode scanning logic
+  const handleBarcodeInput = (barcode: string) => {
+    const currentOrder = packingModal.orders[packingModal.currentIndex];
+    if (!currentOrder) return;
+
+    // Find product in current order that matches the barcode
+    const matchingProduct = currentOrder.items?.find((item: any) => 
+      item.sku === barcode || item.barcode === barcode
+    );
+
+    if (matchingProduct) {
+      const currentScannedCount = packingModal.scannedItems[matchingProduct.sku] || 0;
+      const requiredQuantity = matchingProduct.quantity;
+
+      // Add scanned item (allow over-scanning)
+      setPackingModal(prev => ({
+        ...prev,
+        scannedItems: {
+          ...prev.scannedItems,
+          [matchingProduct.sku]: currentScannedCount + 1
+        },
+        barcodeInput: ''
+      }));
+
+      // Show appropriate message based on quantity
+      if (currentScannedCount + 1 > requiredQuantity) {
+        toast.error(`⚠️ ${matchingProduct.name} เกินจำนวนที่ต้องการ! (${currentScannedCount + 1}/${requiredQuantity}) ใช้ปุ่มลดเพื่อแก้ไข`, {
+          duration: 3000,
+          style: {
+            background: '#FEF2F2',
+            color: '#DC2626',
+            border: '1px solid #FECACA',
+          },
+        });
+      } else if (currentScannedCount + 1 === requiredQuantity) {
+        toast.success(`✅ ${matchingProduct.name} สแกนครบแล้ว! (${currentScannedCount + 1}/${requiredQuantity})`, {
+          duration: 2000,
+          style: {
+            background: '#F0FDF4',
+            color: '#166534',
+            border: '1px solid #BBF7D0',
+          },
+        });
+      } else {
+        toast.success(`สแกน ${matchingProduct.name} สำเร็จ (${currentScannedCount + 1}/${requiredQuantity})`, {
+          duration: 2000,
+        });
+      }
+    } else {
+      toast.error('❌ สินค้าไม่ถูกต้อง! ไม่พบบาร์โค้ดนี้ในออเดอร์', {
+        duration: 3000,
+        style: {
+          background: '#FEF2F2',
+          color: '#B91C1C',
+          border: '1px solid #FECACA',
+        },
+      });
+      setPackingModal(prev => ({ ...prev, barcodeInput: '' }));
+    }
+  };
+
+  // Check if all items are scanned correctly (exact quantities, not over-scanned)
+  const isOrderFullyScanned = () => {
+    const currentOrder = packingModal.orders[packingModal.currentIndex];
+    if (!currentOrder || !currentOrder.items) return false;
+
+    return currentOrder.items.every((item: any) => {
+      const scannedQty = packingModal.scannedItems[item.sku] || 0;
+      return scannedQty === item.quantity; // Exact match required
+    });
+  };
+
+  // Check if any item is over-scanned
+  const hasOverScannedItems = () => {
+    const currentOrder = packingModal.orders[packingModal.currentIndex];
+    if (!currentOrder || !currentOrder.items) return false;
+
+    return currentOrder.items.some((item: any) => {
+      const scannedQty = packingModal.scannedItems[item.sku] || 0;
+      return scannedQty > item.quantity;
+    });
+  };
+
+  // Image upload handler
+  const handleImageUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    setPackingModal(prev => ({ ...prev, uploadingImage: true }));
+
+    try {
+      const compressedFile = await compressImage(file, compressionPresets.document);
+      const imagePath = await uploadFile(compressedFile, `packing/${Date.now()}_${file.name}`);
+      const imageUrl = await getFile(imagePath);
+
+      console.log('Uploaded image URL:', imageUrl);
+      
+      setPackingModal(prev => ({ 
+        ...prev, 
+        packingImage: imageUrl,
+        uploadingImage: false
+      }));
+      
+      toast.success('อัพโหลดรูปภาพสำเร็จ');
+    } catch (error) {
+      console.error('Error uploading image:', error);
+      setPackingModal(prev => ({ ...prev, uploadingImage: false }));
+      toast.error('เกิดข้อผิดพลาดในการอัพโหลดรูปภาพ');
+    }
+  };
+
+  // Save packing data
+  const savePacking = async () => {
+    const currentOrder = packingModal.orders[packingModal.currentIndex];
+    if (!currentOrder || !packingModal.packingImage) {
+      toast.error('กรุณาเลือกรูปภาพสำหรับการแพ็ค');
+      return;
+    }
+
+    try {
+      setPackingModal(prev => ({ ...prev, uploadingImage: true }));
+
+      // Update shipping details with packing image
+      await updateShippingImageOnly(currentOrder.id, packingModal.packingImage);
+
+      toast.success('บันทึกข้อมูลการแพ็คสำเร็จ');
+      
+      // Move to next order or close if this was the last one
+      const remainingOrders = packingModal.orders.filter((_, index) => 
+        index !== packingModal.currentIndex
+      );
+      
+      if (remainingOrders.length > 0) {
+        setPackingModal(prev => ({
+          ...prev,
+          orders: remainingOrders,
+          currentIndex: 0,
+          scannedItems: {},
+          barcodeInput: '',
+          packingImage: null,
+          uploadingImage: false,
+          showImageUpload: false
+        }));
+        setTimeout(() => {
+          barcodeInputRef.current?.focus();
+        }, 100);
+      } else {
+        closePackingModal();
+        toast.success('แพ็คสินค้าทั้งหมดเสร็จสิ้น');
+      }
+    } catch (error) {
+      console.error('Error saving packing data:', error);
+      setPackingModal(prev => ({ ...prev, uploadingImage: false }));
+      toast.error('เกิดข้อผิดพลาดในการบันทึกข้อมูล');
+    }
+  };
+
+  // Add keyboard navigation for packing modal
+  useEffect(() => {
+    const handleKeyPress = (event: KeyboardEvent) => {
+      if (packingModal.isOpen && packingModal.orders.length > 1) {
+        if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+          event.preventDefault();
+          goToNextOrder();
+        } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+          event.preventDefault();
+          goToPrevOrder();
+        } else if (event.key === 'Escape') {
+          event.preventDefault();
+          closePackingModal();
+        }
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyPress);
+    return () => {
+      document.removeEventListener('keydown', handleKeyPress);
+    };
+  }, [packingModal.isOpen, packingModal.orders.length]);
 
   const handleStatusFilterChange = (newStatus: OrderStatusFilter | undefined) => {
     setStatusFilter(newStatus || OrderStatusFilter.ALL);
@@ -561,6 +874,459 @@ export default function salesPage() {
           onCancel={closePaymentDetailsModal}      />
       )}
 
+      {/* Packing Modal */}
+      {packingModal.isOpen && (
+        <div className="fixed inset-0 flex items-center justify-center z-50"
+        style={{ backgroundColor: 'rgba(0, 0, 0, 0.5)' }}>
+          <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-4xl w-full mx-4 max-h-[90vh] flex flex-col">
+            {/* Modal Header */}
+            <div className="flex justify-between items-center p-4 border-b border-gray-200 dark:border-gray-700 flex-shrink-0">
+              <h2 className="text-lg font-bold text-gray-900 dark:text-white flex items-center">
+                <span className="mr-2">📦</span>
+                แพ็คสินค้า
+                {packingModal.orders.length > 1 && !packingModal.loading && (
+                  <span className="ml-2 text-xs font-normal text-gray-500 dark:text-gray-400">
+                    (← → เพื่อนำทาง)
+                  </span>
+                )}
+              </h2>
+              <button
+                onClick={closePackingModal}
+                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            {/* Modal Content - Scrollable */}
+            <div className="flex-1 overflow-y-auto p-4">
+              {packingModal.loading ? (
+                <div className="flex justify-center items-center py-12">
+                  <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-orange-600"></div>
+                  <span className="ml-3 text-sm text-gray-600 dark:text-gray-400">กำลังโหลด...</span>
+                </div>
+              ) : packingModal.orders.length === 0 ? (
+                <div className="text-center py-12">
+                  <div className="text-4xl mb-3">📦</div>
+                  <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
+                    ไม่มีรายการที่ต้องแพ็ค
+                  </h3>
+                  <p className="text-sm text-gray-600 dark:text-gray-400">
+                    รายการทั้งหมดได้ถูกแพ็คและส่งออกแล้ว
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {/* Order Navigation Header */}
+                  <div className="bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-800 rounded-lg p-3">
+                    <div className="flex justify-between items-center mb-2">
+                      <h3 className="text-sm font-semibold text-orange-800 dark:text-orange-200">
+                        รายการที่ {packingModal.currentIndex + 1} / {packingModal.orders.length}
+                      </h3>
+                      <div className="flex items-center gap-1">
+                        <button
+                          onClick={goToPrevOrder}
+                          disabled={packingModal.orders.length <= 1}
+                          className={`p-1 rounded transition-colors ${
+                            packingModal.orders.length <= 1
+                              ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                              : 'bg-orange-200 hover:bg-orange-300 text-orange-800'
+                          }`}
+                        >
+                          <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                          </svg>
+                        </button>
+                        <button
+                          onClick={goToNextOrder}
+                          disabled={packingModal.orders.length <= 1}
+                          className={`p-1 rounded transition-colors ${
+                            packingModal.orders.length <= 1
+                              ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                              : 'bg-orange-200 hover:bg-orange-300 text-orange-800'
+                          }`}
+                        >
+                          <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                          </svg>
+                        </button>
+                      </div>
+                    </div>
+                    <div className="text-xs text-orange-700 dark:text-orange-300">
+                      ทั้งหมด {packingModal.orders.length} ออเดอร์ | มูลค่า {packingModal.orders.reduce((sum, order) => sum + order.total_amount, 0).toLocaleString('th-TH')} บาท
+                    </div>
+                  </div>
+
+                  {/* Current Order Display */}
+                  {(() => {
+                    const currentOrder = packingModal.orders[packingModal.currentIndex];
+                    if (!currentOrder) return null;
+                    
+                    return (
+                      <div className="border border-orange-300 dark:border-orange-600 rounded-lg p-4 bg-white dark:bg-gray-800">
+                        {/* Order Header - Compact */}
+                        <div className="flex justify-between items-start mb-4">
+                          <div>
+                            <NavigationLink 
+                              href={`/sales/details/${currentOrder.transaction_id}`}
+                              className="text-blue-600 dark:text-blue-400 hover:underline font-mono text-sm font-bold"
+                            >
+                              {currentOrder.transaction_id}
+                            </NavigationLink>
+                            {/* <div className="text-xs text-gray-600 dark:text-gray-400 mt-1">
+                              {new Date(currentOrder.created_date.toDate()).toLocaleDateString('th-TH')} | {currentOrder.warehouse}
+                            </div> */}
+                            <div className="text-sm font-medium text-gray-900 dark:text-white">
+                              {currentOrder.client_name}
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <div className="text-lg font-bold text-green-600 dark:text-green-400">
+                              {currentOrder.total_amount.toLocaleString('th-TH')} ฿
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Items List with Scanning Progress */}
+                        <div className="border-t border-gray-200 dark:border-gray-700 pt-3">
+                          <h4 className="text-sm font-bold text-gray-900 dark:text-white mb-2 flex items-center gap-1">
+                            📦 สินค้า ({currentOrder.items.length} รายการ)
+                          </h4>
+                          <div className="space-y-2">
+                            {currentOrder.items.map((item: any, itemIndex: number) => {
+                              const scannedCount = packingModal.scannedItems[item.sku] || 0;
+                              const isExactlyScanned = scannedCount === item.quantity;
+                              const isOverScanned = scannedCount > item.quantity;
+                              const isPartiallyScanned = scannedCount > 0 && scannedCount < item.quantity;
+                              
+                              return (
+                                <div key={itemIndex} className={`flex justify-between items-center p-3 rounded-lg text-sm border-2 ${
+                                  isExactlyScanned 
+                                    ? 'bg-green-50 dark:bg-green-900/20 border-green-300 dark:border-green-600' 
+                                    : isOverScanned
+                                    ? 'bg-red-50 dark:bg-red-900/20 border-red-300 dark:border-red-600'
+                                    : isPartiallyScanned
+                                    ? 'bg-yellow-50 dark:bg-yellow-900/20 border-yellow-300 dark:border-yellow-600'
+                                    : 'bg-gray-50 dark:bg-gray-700 border-gray-200 dark:border-gray-600'
+                                }`}>
+                                  <div className="flex-1 min-w-0">
+                                    <div className="font-medium text-gray-900 dark:text-white truncate flex items-center gap-2">
+                                      {isExactlyScanned && <span className="text-green-600">✅</span>}
+                                      {isOverScanned && <span className="text-red-600">❌</span>}
+                                      {isPartiallyScanned && <span className="text-yellow-600">⏳</span>}
+                                      {!scannedCount && <span className="text-gray-400">⭕</span>}
+                                      {item.name}
+                                    </div>
+                                    <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                                      SKU: {item.sku}
+                                    </div>
+                                  </div>
+                                  <div className="flex items-center gap-2">
+                                    {/* Decrease button - only show if scanned > 0 */}
+                                    {scannedCount > 0 && (
+                                      <button
+                                        onClick={() => {
+                                          setPackingModal(prev => ({
+                                            ...prev,
+                                            scannedItems: {
+                                              ...prev.scannedItems,
+                                              [item.sku]: Math.max(0, scannedCount - 1)
+                                            }
+                                          }));
+                                          toast.success(`ลดจำนวน ${item.name}`, { duration: 1500 });
+                                        }}
+                                        className="w-6 h-6 bg-red-500 hover:bg-red-600 text-white rounded-full flex items-center justify-center text-xs font-bold transition-colors"
+                                      >
+                                        -
+                                      </button>
+                                    )}
+                                    
+                                    {/* Count display */}
+                                    <div className="text-right">
+                                      <div className={`font-bold text-lg ${
+                                        isExactlyScanned 
+                                          ? 'text-green-600 dark:text-green-400' 
+                                          : isOverScanned
+                                          ? 'text-red-600 dark:text-red-400'
+                                          : isPartiallyScanned
+                                          ? 'text-yellow-600 dark:text-yellow-400'
+                                          : 'text-gray-600 dark:text-gray-400'
+                                      }`}>
+                                        {scannedCount}/{item.quantity}
+                                        {isOverScanned && <span className="text-xs ml-1 text-red-500">มากเกิน!</span>}
+                                      </div>
+                                      <div className="text-xs text-gray-600 dark:text-gray-400">
+                                        {item.price.toLocaleString('th-TH')} ฿/ชิ้น
+                                      </div>
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        {/* Shipping Info - Compact */}
+                        {currentOrder.shipping_address && (
+                          <div className="border-t border-gray-200 dark:border-gray-700 pt-3 mt-3">
+                            <h4 className="text-sm font-bold text-gray-900 dark:text-white mb-1 flex items-center gap-1">
+                              🚚 ที่อยู่จัดส่ง
+                            </h4>
+                            <div className="text-xs text-gray-600 dark:text-gray-400 p-2 bg-blue-50 dark:bg-blue-900/20 rounded">
+                              {currentOrder.shipping_address}
+                              {currentOrder.shipping_method && (
+                                <div className="mt-1 font-medium">วิธีส่ง: {currentOrder.shipping_method}</div>
+                              )}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Photo Upload Section */}
+                        {isOrderFullyScanned() && (
+                          <div className="border-t border-gray-200 dark:border-gray-700 pt-4 mt-4">
+                            <h4 className="text-sm font-bold text-gray-900 dark:text-white mb-3 flex items-center gap-2">
+                              📷 อัปโหลดรูปภาพการแพ็ค
+                            </h4>
+                            <div className="space-y-3">
+                              {!packingModal.packingImage ? (
+                                <div className="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg p-4 text-center">
+                                  <input
+                                    ref={imageInputRef}
+                                    type="file"
+                                    accept="image/*"
+                                    onChange={handleImageUpload}
+                                    className="hidden"
+                                  />
+                                  <button
+                                    onClick={() => imageInputRef.current?.click()}
+                                    disabled={packingModal.uploadingImage}
+                                    className="w-full flex flex-col items-center gap-2 p-4 text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 transition-colors"
+                                  >
+                                    {packingModal.uploadingImage ? (
+                                      <>
+                                        <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-orange-600"></div>
+                                        <span className="text-sm">กำลังอัปโหลด...</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                                        </svg>
+                                        <span className="text-sm font-medium">คลิกเพื่อเลือกรูปภาพ</span>
+                                        <span className="text-xs">หรือลากไฟล์มาวางที่นี่</span>
+                                      </>
+                                    )}
+                                  </button>
+                                </div>
+                              ) : (
+                                <div className="relative">
+                                  <img
+                                    src={packingModal.packingImage}
+                                    alt="Packing image"
+                                    className="w-full h-32 object-cover rounded-lg border border-gray-300 dark:border-gray-600"
+                                  />
+                                  <button
+                                    onClick={() => setPackingModal(prev => ({ ...prev, packingImage: null }))}
+                                    className="absolute top-2 right-2 bg-red-500 hover:bg-red-600 text-white rounded-full p-1 text-xs"
+                                  >
+                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                                    </svg>
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Save Button */}
+                        {isOrderFullyScanned() && packingModal.packingImage && (
+                          <div className="border-t border-gray-200 dark:border-gray-700 pt-4 mt-4">
+                            <button
+                              onClick={savePacking}
+                              disabled={packingModal.uploadingImage}
+                              className="w-full bg-green-600 hover:bg-green-700 disabled:bg-gray-400 text-white font-semibold py-3 px-4 rounded-lg transition-colors flex items-center justify-center gap-2"
+                            >
+                              {packingModal.uploadingImage ? (
+                                <>
+                                  <div className="animate-spin rounded-full h-4 w-4 border-t-2 border-white"></div>
+                                  กำลังบันทึก...
+                                </>
+                              ) : (
+                                <>
+                                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                                  </svg>
+                                  บันทึกการแพ็ค
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
+                </div>
+              )}
+            </div>
+
+            {/* Compact Barcode Scanner Footer */}
+            <div className="bg-blue-50 dark:bg-blue-900/20 border-t border-blue-200 dark:border-blue-800 p-3 flex-shrink-0">
+              <div className="flex items-center gap-3">
+                {/* Scanner Icon & Label */}
+                <div className="flex items-center gap-2 text-blue-800 dark:text-blue-200">
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h2M4 4h5a3 3 0 013 3v6a3 3 0 01-3 3H9m11-4h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h2M4 4h5a3 3 0 013 3v6a3 3 0 01-3 3H9" />
+                  </svg>
+                  <span className="text-sm font-semibold">สแกน:</span>
+                </div>
+                
+                {/* Barcode Input */}
+                <div className="flex-1">
+                  <input
+                    ref={barcodeInputRef}
+                    type="text"
+                    value={packingModal.barcodeInput}
+                    onChange={(e) => setPackingModal(prev => ({ ...prev, barcodeInput: e.target.value }))}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleBarcodeInput(packingModal.barcodeInput);
+                      }
+                    }}
+                    placeholder="แสกนหรือพิมพ์บาร์โค้ดสินค้าแล้วกด Enter"
+                    className="w-full px-3 py-2 text-sm border border-blue-300 dark:border-blue-600 rounded focus:ring-1 focus:ring-blue-500 focus:border-transparent dark:bg-gray-700 dark:text-white font-mono"
+                    autoComplete="off"
+                  />
+                </div>
+                
+                {/* Add & Focus Buttons */}
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => handleBarcodeInput(packingModal.barcodeInput)}
+                    disabled={!packingModal.barcodeInput.trim()}
+                    className="px-3 py-2 text-sm bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white rounded transition-colors"
+                  >
+                    เพิ่ม
+                  </button>
+                  <button
+                    onClick={() => {
+                      if (barcodeInputRef.current) {
+                        barcodeInputRef.current.focus();
+                      }
+                    }}
+                    className="px-2 py-2 bg-green-600 text-white rounded hover:bg-green-700 transition-colors"
+                    title="เปิดการสแกน"
+                  >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                    </svg>
+                  </button>
+                </div>
+                
+                {/* Progress Indicator */}
+                {packingModal.orders[packingModal.currentIndex] && (
+                  <div className="flex items-center gap-2 text-sm">
+                    <span className="text-blue-800 dark:text-blue-200 font-medium">
+                      {Object.keys(packingModal.scannedItems).filter(sku => {
+                        const currentOrder = packingModal.orders[packingModal.currentIndex];
+                        const item = currentOrder.items.find((item: any) => item.sku === sku);
+                        const scannedCount = packingModal.scannedItems[sku] || 0;
+                        return item && scannedCount === item.quantity; // Exact match only
+                      }).length}/{packingModal.orders[packingModal.currentIndex].items.length}
+                    </span>
+                    <div className="w-12 bg-gray-200 dark:bg-gray-600 rounded-full h-2">
+                      <div 
+                        className={`h-2 rounded-full transition-all duration-300 ${
+                          hasOverScannedItems() ? 'bg-red-500' : 'bg-blue-600'
+                        }`}
+                        style={{ 
+                          width: `${packingModal.orders[packingModal.currentIndex] ? (Object.keys(packingModal.scannedItems).filter(sku => {
+                            const currentOrder = packingModal.orders[packingModal.currentIndex];
+                            const item = currentOrder.items.find((item: any) => item.sku === sku);
+                            const scannedCount = packingModal.scannedItems[sku] || 0;
+                            return item && scannedCount === item.quantity; // Exact match only
+                          }).length / packingModal.orders[packingModal.currentIndex].items.length) * 100 : 0}%` 
+                        }}
+                      ></div>
+                    </div>
+                    {hasOverScannedItems() && (
+                      <span className="text-xs text-red-600 dark:text-red-400 font-medium">เกิน</span>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Modal Footer - Always visible */}
+            <div className="flex justify-between items-center p-3 border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 flex-shrink-0">
+              {packingModal.orders.length > 0 && !packingModal.loading ? (
+                <>
+                  {/* Left side - Previous button */}
+                  <button
+                    onClick={goToPrevOrder}
+                    disabled={packingModal.orders.length <= 1}
+                    className={`flex items-center gap-1 px-3 py-1 text-sm rounded transition-colors ${
+                      packingModal.orders.length <= 1
+                        ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                        : 'bg-orange-500 hover:bg-orange-600 text-white'
+                    }`}
+                  >
+                    <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                    </svg>
+                    ก่อนหน้า
+                  </button>
+
+                  {/* Center - Order counter */}
+                  <div className="text-center">
+                    <div className="text-xs text-gray-600 dark:text-gray-400">
+                      ออเดอร์ {packingModal.currentIndex + 1}/{packingModal.orders.length}
+                    </div>
+                  </div>
+
+                  {/* Right side - Next and Close buttons */}
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={goToNextOrder}
+                      disabled={packingModal.orders.length <= 1}
+                      className={`flex items-center gap-1 px-3 py-1 text-sm rounded transition-colors ${
+                        packingModal.orders.length <= 1
+                          ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                          : 'bg-orange-500 hover:bg-orange-600 text-white'
+                      }`}
+                    >
+                      ถัดไป
+                      <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                      </svg>
+                    </button>
+                    <button
+                      onClick={closePackingModal}
+                      className="px-3 py-1 text-sm bg-gray-500 hover:bg-gray-600 text-white rounded transition-colors"
+                    >
+                      ปิด
+                    </button>
+                  </div>
+                </>
+              ) : (
+                /* Simple close button when no orders or loading */
+                <div className="w-full flex justify-end">
+                  <button
+                    onClick={closePackingModal}
+                    className="px-3 py-1 text-sm bg-gray-500 hover:bg-gray-600 text-white rounded transition-colors"
+                  >
+                    ปิด
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="container mx-auto p-5">
         {/* Header Section */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-4 gap-2">
@@ -570,14 +1336,24 @@ export default function salesPage() {
               จำนวน {totaAllData} รายการ
             </h2>
           </div>
-          {hasPermission('sales', 'create') && (
-            <button
-              onClick={togglePopup}
-              className="text-white py-3 px-4 sm:px-6 rounded-lg bg-gradient-to-r from-slate-700 to-slate-800 hover:from-slate-800 hover:to-slate-900 dark:from-slate-600 dark:to-slate-700 dark:hover:from-slate-700 dark:hover:to-slate-800 transition-all duration-300 shadow-lg hover:shadow-xl transform hover:scale-105 font-semibold tracking-wide text-sm sm:text-base whitespace-nowrap"
-            >
-              เพิ่มรายการขาย
-            </button>
-          )}
+          <div className="flex gap-2">
+            {hasPermission('sales', 'view') && (
+              <button
+                onClick={togglePackingModal}
+                className="text-white py-3 px-4 sm:px-6 rounded-lg bg-gradient-to-r from-orange-600 to-orange-700 hover:from-orange-700 hover:to-orange-800 dark:from-orange-500 dark:to-orange-600 dark:hover:from-orange-600 dark:hover:to-orange-700 transition-all duration-300 shadow-lg hover:shadow-xl transform hover:scale-105 font-semibold tracking-wide text-sm sm:text-base whitespace-nowrap"
+              >
+                แพ็คสินค้า
+              </button>
+            )}
+            {hasPermission('sales', 'create') && (
+              <button
+                onClick={togglePopup}
+                className="text-white py-3 px-4 sm:px-6 rounded-lg bg-gradient-to-r from-slate-700 to-slate-800 hover:from-slate-800 hover:to-slate-900 dark:from-slate-600 dark:to-slate-700 dark:hover:from-slate-700 dark:hover:to-slate-800 transition-all duration-300 shadow-lg hover:shadow-xl transform hover:scale-105 font-semibold tracking-wide text-sm sm:text-base whitespace-nowrap"
+              >
+                เพิ่มรายการขาย
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Enhanced Search and Filter Section */}
@@ -1164,7 +1940,7 @@ export default function salesPage() {
                     setHoveredShipping(null)
                   }}
                   >
-                    {data.shipping_details ? (
+                    {data.shipping_details && data.shipping_date ? (
                       <div
                       onClick={() => openShippingDetailsModal(data.transaction_id, data.shipping_method, data.shipping_address, data)}
                       >
@@ -1655,6 +2431,16 @@ export default function salesPage() {
         </div>
       </div>
       </ProtectedRoute>
+      <Toaster 
+        position="top-right"
+        toastOptions={{
+          duration: 3000,
+          style: {
+            background: '#363636',
+            color: '#fff',
+          },
+        }}
+      />
     </> 
   );
 }
