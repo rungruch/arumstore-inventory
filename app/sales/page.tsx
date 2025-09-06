@@ -559,8 +559,6 @@ export default function salesPage() {
       const compressedFile = await compressImage(file, compressionPresets.document);
       const imagePath = await uploadFile(compressedFile, `packing/${Date.now()}_${file.name}`);
       const imageUrl = await getFile(imagePath);
-
-      console.log('Uploaded image URL:', imageUrl);
       
       setPackingModal(prev => ({ 
         ...prev, 
