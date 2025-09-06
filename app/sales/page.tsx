@@ -1938,14 +1938,16 @@ export default function salesPage() {
                     setHoveredShipping(null)
                   }}
                   >
-                    {data.shipping_details && data.shipping_date ? (
+                    {/* Handle three shipping states: full details, packed only, or no data */}
+                    {data.shipping_details && data.shipping_details.shipping_date ? (
+                      // Case 1: Full shipping details (has shipping_date)
                       <div
                       onClick={() => openShippingDetailsModal(data.transaction_id, data.shipping_method, data.shipping_address, data)}
                       >
                         <div
                           className="cursor-pointer hover:underline"
                         >
-                          {new Date(data.shipping_details.shipping_date.toDate()).toLocaleString('th-TH', {
+                          {new Date(data?.shipping_details?.shipping_date ? data.shipping_details.shipping_date.toDate() : 0).toLocaleString('th-TH', {
                             year: 'numeric',
                             month: 'short',
                             day: 'numeric',
@@ -1991,17 +1993,64 @@ export default function salesPage() {
                           {data.shipping_details.shipping_method}
                         </div>
                       </div>
+                    ) : data.shipping_details && data.shipping_details.image ? (
+                      // Case 2: Packed only (has image but no shipping_date)
+                      <div
+                        onClick={() => openShippingDetailsModal(data.transaction_id, data.shipping_method, data.shipping_address, data)}
+                        className="cursor-pointer"
+                      >
+                        <div className="flex items-center gap-2">
+                          <div className="w-3 h-3 bg-orange-500 rounded-full"></div>
+                          <span className="text-orange-600 dark:text-orange-400 font-medium">แพ็คแล้ว</span>
+                        </div>
+                        <div className="text-xs text-orange-500 dark:text-orange-400 mt-1">
+                          คลิกเพื่อเพิ่มข้อมูลจัดส่ง
+                        </div>
+                        {hoveredShipping === data.transaction_id && (
+                          <div
+                            className="absolute bg-white border border-gray-200 shadow-lg rounded-md p-3 z-50 tooltip-container dark:bg-zinc-800"
+                            style={{
+                              top: window.innerWidth <= 768 ? '50%' : `${tooltipPosition.y}px`,
+                              left: window.innerWidth <= 768 ? '50%' : `${tooltipPosition.x + 20}px`,
+                              transform: window.innerWidth <= 768 ? 'translate(-50%, -50%)' : 'none',
+                              maxWidth: window.innerWidth <= 768 ? '90vw' : '450px',
+                              maxHeight: '80vh',
+                              overflow: 'auto',
+                              position: window.innerWidth <= 768 ? 'fixed' : 'absolute'
+                            }}
+                          >
+                            <h3 className="font-bold text-gray-800 border-b pb-1 mb-2 dark:text-white">สถานะการแพ็ค</h3>
+                            <div className="text-sm space-y-1">
+                              <p><span className="font-semibold">สถานะ:</span> <span className="text-orange-600">แพ็คแล้ว</span></p>
+                              <p className="text-gray-600 dark:text-gray-400">สินค้าได้ถูกแพ็คเรียบร้อยแล้ว</p>
+                              <p className="text-sm text-blue-600 dark:text-blue-400">คลิกเพื่อเพิ่มข้อมูลการจัดส่ง</p>
+                              {data.shipping_details.image && (
+                                <div className="mt-2">
+                                  <p className="font-semibold mb-1">รูปภาพการแพ็ค:</p>
+                                  <img
+                                    src={data.shipping_details.image}
+                                    alt="Packing image"
+                                    className="w-48 h-48 object-cover rounded-md shadow-md"
+                                  />
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      </div>
                     ) : (
+                      // Case 3: No shipping details at all
                         hasPermission('sales', 'edit') ? (
                         <button
-                          onClick={() => openShippingDetailsModal(data.transaction_id,data.shipping_method, data.shipping_address)}
+                          // onClick={() => openShippingDetailsModal(data.transaction_id,data.shipping_method, data.shipping_address)}
                           className="text-gray-600 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300 flex items-center gap-1 transition-colors duration-200"
+                          disabled={true}
                         >
-                          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          {/* <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                           <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
                           <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-                          </svg>
-                          เพิ่มข้อมูลส่ง
+                          </svg> */}
+                          รอแพ็คสินค้า
                         </button>
                         ) : null
                     )}
