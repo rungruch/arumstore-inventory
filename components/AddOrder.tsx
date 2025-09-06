@@ -198,7 +198,7 @@ export default function AddSellOrderForm({
         let transformedItemData = await transformItemData(transactionData.items, transactionData.warehouse || "คลังสินค้าหลัก");
         setProducts(transformedItemData)
         setAllDiscountAmount(Number(transactionData.total_discount) || 0);
-        setIsDiscountPercent(false); // Always load as fixed amount since we store fixed amounts
+        setIsDiscountPercent(true); // Always load as fixed amount since we store fixed amounts
       }
 
       await generateSKU();
