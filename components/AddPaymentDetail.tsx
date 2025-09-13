@@ -392,6 +392,7 @@ export default function PaymentDetailsForm({
                             <option value="โอนเงินผ่านธนาคาร">โอนเงินผ่านธนาคาร</option>
                             <option value="บัตรเครดิต">บัตรเครดิต</option>
                             <option value="เงินสด">เงินสด</option>
+                            <option value="เก็บปลายทาง">เก็บปลายทาง</option>
                             <option value="อื่นๆ">อื่นๆ</option>
                         </select>
                     </div>
