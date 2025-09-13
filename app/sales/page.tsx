@@ -1045,13 +1045,48 @@ export default function salesPage() {
                                       {isOverScanned && <span className="text-red-600">❌</span>}
                                       {isPartiallyScanned && <span className="text-yellow-600">⏳</span>}
                                       {!scannedCount && <span className="text-gray-400">⭕</span>}
+                                      {item.name.includes('บริการติดตั้ง') && <span className="text-blue-600">🔧</span>}
                                       {item.name}
                                     </div>
                                     <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">
                                       SKU: {item.sku}
+                                      {item.name.includes('บริการติดตั้ง') && (
+                                        <span className="ml-2 px-1 py-0.5 bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200 rounded text-xs font-medium">
+                                          บริการ
+                                        </span>
+                                      )}
                                     </div>
                                   </div>
                                   <div className="flex items-center gap-2">
+                                    {/* Service completion button for installation services */}
+                                    {item.name.includes('บริการติดตั้ง') && !isExactlyScanned && (
+                                      <button
+                                        onClick={() => {
+                                          setPackingModal(prev => ({
+                                            ...prev,
+                                            scannedItems: {
+                                              ...prev.scannedItems,
+                                              [item.sku]: item.quantity // Set to exact quantity
+                                            }
+                                          }));
+                                          toast.success(`✅ บริการ ${item.name} เสร็จสิ้น`, { 
+                                            duration: 2000,
+                                            style: {
+                                              background: '#F0FDF4',
+                                              color: '#166534',
+                                              border: '1px solid #BBF7D0',
+                                            },
+                                          });
+                                        }}
+                                        className="px-3 py-1 bg-blue-500 hover:bg-blue-600 text-white rounded-md text-xs font-medium transition-colors flex items-center gap-1"
+                                      >
+                                        <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                                        </svg>
+                                        ติดตั้งแล้ว
+                                      </button>
+                                    )}
+
                                     {/* Decrease button - only show if scanned > 0 */}
                                     {scannedCount > 0 && (
                                       <button
