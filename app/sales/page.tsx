@@ -373,17 +373,39 @@ export default function salesPage() {
         showImageUpload: false
       });
       try {
-        // Fetch orders that are approved, payment completed, and shipping pending
-        const result = await getSellTransactionPaginatedSimple(
-          1, 
-          100, // Get up to 100 orders for packing
-          OrderStatusFilter.APPROVED, 
-          PaymentStatusFilter.COMPLETED, 
-          ShippingStatusFilter.PENDING
+        // Fetch orders for packing: either APPROVED or SHIPPING status,
+        // with payment COMPLETED and shipping PENDING
+        const [approvedResult, shippingResult] = await Promise.all([
+          getSellTransactionPaginatedSimple(
+            1,
+            50, // Get up to 50 approved orders
+            OrderStatusFilter.APPROVED, 
+            PaymentStatusFilter.COMPLETED, 
+            ShippingStatusFilter.PENDING
+          ),
+          getSellTransactionPaginatedSimple(
+            1,
+            50, // Get up to 50 shipping orders  
+            OrderStatusFilter.SHIPPING, 
+            PaymentStatusFilter.ALL, 
+            ShippingStatusFilter.PENDING
+          )
+        ]);
+
+        // Combine and deduplicate orders
+        const combinedOrders = [...approvedResult.data, ...shippingResult.data];
+        const uniqueOrders = combinedOrders.filter((order, index, self) => 
+          index === self.findIndex(o => o.transaction_id === order.transaction_id)
         );
+
+        // Sort by created_date descending
+        const sortedOrders = uniqueOrders.sort((a, b) => {
+          if (!a.created_date || !b.created_date) return 0;
+          return b.created_date.toDate().getTime() - a.created_date.toDate().getTime();
+        });
         setPackingModal({ 
           isOpen: true, 
-          orders: result.data, 
+          orders: sortedOrders, 
           loading: false, 
           currentIndex: 0,
           scannedItems: {},
