@@ -1087,6 +1087,35 @@ export default function salesPage() {
                                       </button>
                                     )}
 
+                                    {/* Complete button for high quantity items (> 10) when partially scanned */}
+                                    {scannedCount > 0 && item.quantity > 10 && !isExactlyScanned && (
+                                      <button
+                                        onClick={() => {
+                                          setPackingModal(prev => ({
+                                            ...prev,
+                                            scannedItems: {
+                                              ...prev.scannedItems,
+                                              [item.sku]: item.quantity // Set to exact quantity
+                                            }
+                                          }));
+                                          toast.success(`✅ ${item.name} ครบแล้ว (${item.quantity}/${item.quantity})`, { 
+                                            duration: 2000,
+                                            style: {
+                                              background: '#F0FDF4',
+                                              color: '#166534',
+                                              border: '1px solid #BBF7D0',
+                                            },
+                                          });
+                                        }}
+                                        className="px-3 py-1 bg-green-500 hover:bg-green-600 text-white rounded-md text-xs font-medium transition-colors flex items-center gap-1"
+                                      >
+                                        <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                                        </svg>
+                                        ครบ
+                                      </button>
+                                    )}
+
                                     {/* Decrease button - only show if scanned > 0 */}
                                     {scannedCount > 0 && (
                                       <button
