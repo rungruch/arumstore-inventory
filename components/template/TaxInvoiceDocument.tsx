@@ -12,6 +12,43 @@ Font.register({
     ]
   });
 
+// Helper function to wrap long text with smart wrapping
+const wrapText = (text: string, maxLength: number = 30) => {
+  if (!text || text.length <= maxLength) return text;
+  
+  const words = text.split(' ');
+  const lines = [];
+  let currentLine = '';
+  
+  for (const word of words) {
+    if ((currentLine + word).length <= maxLength) {
+      currentLine += (currentLine ? ' ' : '') + word;
+    } else {
+      if (currentLine) lines.push(currentLine);
+      currentLine = word;
+      
+      // If a single word is too long, break it
+      if (word.length > maxLength) {
+        const chunks = [];
+        for (let i = 0; i < word.length; i += maxLength) {
+          chunks.push(word.substring(i, i + maxLength));
+        }
+        lines.push(...chunks.slice(0, -1));
+        currentLine = chunks[chunks.length - 1];
+      }
+    }
+  }
+  
+  if (currentLine) lines.push(currentLine);
+  return lines.join('\n');
+};
+
+// Helper function to handle text wrapping without font size reduction
+const handleLongText = (text: string, maxLength: number = 30) => {
+  if (!text) return '';
+  return wrapText(text, maxLength);
+};
+
 // Create styles
 const styles = StyleSheet.create({
   page: { 
@@ -82,6 +119,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     borderBottom: '1px solid #e0e0e0',
     padding: 5,
+    minHeight: 30,
+    alignItems: 'flex-start',
   },
   tableCol1: { width: '5%', textAlign: 'center', borderRight: '1px solid #e0e0e0' },
   tableCol2: { width: '15%', borderRight: '1px solid #e0e0e0'},
@@ -93,31 +132,39 @@ const styles = StyleSheet.create({
     width: '15%', 
     textAlign: 'center', 
     borderRight: '1px solid #e0e0e0',
-    wordWrap: 'break-all',
-    fontSize: 8
+    fontSize: 8,
+    lineHeight: 1.2,
+    padding: 2
   },
   tableCol3_data: { 
     width: '30%', 
     borderRight: '1px solid #e0e0e0',
-    wordWrap: 'break-all',
-    fontSize: 9
+    fontSize: 9,
+    lineHeight: 1.2,
+    padding: 2
   },
   tableCol4_data: { 
     width: '15%', 
     textAlign: 'center',  
     borderRight: '1px solid #e0e0e0',
-    wordWrap: 'break-all',
+    fontSize: 9,
+    lineHeight: 1.2,
+    padding: 2
   },
   tableCol5_data: { 
     width: '15%', 
     textAlign: 'right', 
     borderRight: '1px solid #e0e0e0',
-     wordWrap: 'break-all',
+    fontSize: 9,
+    lineHeight: 1.2,
+    padding: 2
   },
   tableCol6_data: { 
     width: '20%', 
     textAlign: 'right',
-    wordWrap: 'break-all',
+    fontSize: 9,
+    lineHeight: 1.2,
+    padding: 2
   },
   totalItemsRow: {
     flexDirection: 'row',
@@ -246,12 +293,12 @@ const TaxInvoiceDocument = ({ data }: { data: any }) => {
 
         <View style={styles.infoRow}>
             <Text style={[styles.infoLabel, { width: '6%' }]}>ชื่อผู้ซื้อ:</Text>
-            <Text style={[styles.infoValue, { width: '35%' }]}>{data.customerInfo.name}</Text>
+            <Text style={[styles.infoValue, { width: '35%', lineHeight: 1.3 }]}>{handleLongText(data.customerInfo.name, 25)}</Text>
         </View>
 
         <View style={styles.infoRow}>
           <Text style={[styles.infoLabel, { width: '4%' }]}>ที่อยู่:</Text>
-          <Text style={[styles.infoValue, { width: '90%' }]}>{data.customerInfo.address}</Text>
+          <Text style={[styles.infoValue, { width: '90%', lineHeight: 1.3 }]}>{handleLongText(data.customerInfo.address, 60)}</Text>
         </View>
 
         <View style={styles.infoRow}>
@@ -315,9 +362,9 @@ const TaxInvoiceDocument = ({ data }: { data: any }) => {
         {chunk.map((item : any, index : any) => (
           <View key={index} style={styles.tableRow}>
             <Text style={styles.tableCol1}>{pageIndex * itemsPerPage + index + 1}</Text>
-            <Text style={styles.tableCol2_data}>{item.id}</Text>
-            <Text style={styles.tableCol3_data}>  {item.name}</Text>
-            <Text style={styles.tableCol4_data}>{item.quantity} {item.unitType}</Text>
+            <Text style={styles.tableCol2_data}>{handleLongText(item.id, 12)}</Text>
+            <Text style={styles.tableCol3_data}>{handleLongText(item.name, 30)}</Text>
+            <Text style={styles.tableCol4_data}>{handleLongText(`${item.quantity} ${item.unitType}`, 12)}</Text>
             {(data.orderInfo.titleDocument !== 'ใบส่งสินค้า') && (
             <>
             <Text style={styles.tableCol5_data}>{item.unitPrice.toLocaleString()}  </Text>

@@ -82,6 +82,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     borderBottom: '1px solid #e0e0e0',
     padding: 5,
+    minHeight: 30,
+    alignItems: 'flex-start',
   },
   tableCol1: { width: '5%', textAlign: 'center', borderRight: '1px solid #e0e0e0' },
   tableCol2: { width: '10%', textAlign: 'center', borderRight: '1px solid #e0e0e0' },
@@ -92,11 +94,11 @@ const styles = StyleSheet.create({
   tableCol7: { width: '15%', textAlign: 'right'},
   tableCol1_data: { width: '5%', textAlign: 'center', borderRight: '1px solid #e0e0e0' },
   tableCol2_data: { width: '10%', textAlign: 'center', borderRight: '1px solid #e0e0e0', padding: 2, display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  tableCol3_data: { width: '15%', textAlign: 'center', borderRight: '1px solid #e0e0e0', wordWrap: 'break-all', fontSize: 8 },
-  tableCol4_data: { width: '25%', borderRight: '1px solid #e0e0e0', wordWrap: 'break-all', fontSize: 9 },
-  tableCol5_data: { width: '15%', textAlign: 'center',  borderRight: '1px solid #e0e0e0', wordWrap: 'break-all'},
-  tableCol6_data: { width: '15%', textAlign: 'right', borderRight: '1px solid #e0e0e0', wordWrap: 'break-all'},
-  tableCol7_data: { width: '15%', textAlign: 'right', wordWrap: 'break-all'},
+  tableCol3_data: { width: '15%', textAlign: 'center', borderRight: '1px solid #e0e0e0', fontSize: 8, lineHeight: 1.2, padding: 2 },
+  tableCol4_data: { width: '25%', borderRight: '1px solid #e0e0e0', fontSize: 9, lineHeight: 1.2, padding: 2 },
+  tableCol5_data: { width: '15%', textAlign: 'center', borderRight: '1px solid #e0e0e0', fontSize: 9, lineHeight: 1.2, padding: 2 },
+  tableCol6_data: { width: '15%', textAlign: 'right', borderRight: '1px solid #e0e0e0', fontSize: 9, lineHeight: 1.2, padding: 2 },
+  tableCol7_data: { width: '15%', textAlign: 'right', fontSize: 9, lineHeight: 1.2, padding: 2 },
   totalItemsRow: {
     flexDirection: 'row',
     padding: 5,
@@ -195,6 +197,43 @@ const resolveImageSrc = (item: any) => {
 // Check if item has image loading error
 const hasImageError = (item: any) => {
   return item?.imageError === true;
+};
+
+// Helper function to wrap long text with smart wrapping
+const wrapText = (text: string, maxLength: number = 30) => {
+  if (!text || text.length <= maxLength) return text;
+  
+  const words = text.split(' ');
+  const lines = [];
+  let currentLine = '';
+  
+  for (const word of words) {
+    if ((currentLine + word).length <= maxLength) {
+      currentLine += (currentLine ? ' ' : '') + word;
+    } else {
+      if (currentLine) lines.push(currentLine);
+      currentLine = word;
+      
+      // If a single word is too long, break it
+      if (word.length > maxLength) {
+        const chunks = [];
+        for (let i = 0; i < word.length; i += maxLength) {
+          chunks.push(word.substring(i, i + maxLength));
+        }
+        lines.push(...chunks.slice(0, -1));
+        currentLine = chunks[chunks.length - 1];
+      }
+    }
+  }
+  
+  if (currentLine) lines.push(currentLine);
+  return lines.join('\n');
+};
+
+// Helper function to handle text wrapping without font size reduction
+const handleLongText = (text: string, maxLength: number = 30) => {
+  if (!text) return '';
+  return wrapText(text, maxLength);
 };
 
 // Create Document Component
@@ -341,14 +380,26 @@ const QuotationDocument = ({ data }: { data: any }) => {
                 )}
               </View>
             </View>
-            <Text style={styles.tableCol3_data}>{item.id}</Text>
-            <Text style={styles.tableCol4_data}>  {item.name}</Text>
-            <Text style={styles.tableCol5_data}>{item.quantity} {item.unitType}</Text>
+            <Text style={styles.tableCol3_data}>
+              {handleLongText(item.id, 12)}
+            </Text>
+            <Text style={styles.tableCol4_data}>
+              {handleLongText(item.name, 25)}
+            </Text>
+            <Text style={styles.tableCol5_data}>
+              {handleLongText(`${item.quantity} ${item.unitType}`, 12)}
+            </Text>
             {(data.orderInfo.titleDocument !== 'ใบส่งสินค้า') && (
             <>
-            <Text style={styles.tableCol6_data}>{item.unitPrice.toLocaleString()}  </Text>
-            <Text style={styles.tableCol6_data}>{item.discount.toLocaleString()}  </Text>
-            <Text style={styles.tableCol7_data}>{item.total.toLocaleString()}</Text>
+            <Text style={styles.tableCol6_data}>
+              {item.unitPrice.toLocaleString()}
+            </Text>
+            <Text style={styles.tableCol6_data}>
+              {item.discount.toLocaleString()}
+            </Text>
+            <Text style={styles.tableCol7_data}>
+              {item.total.toLocaleString()}
+            </Text>
             </>
             )}
             {(data.orderInfo.titleDocument === 'ใบส่งสินค้า') && (

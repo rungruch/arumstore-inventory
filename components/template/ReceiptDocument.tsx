@@ -43,9 +43,13 @@ const styles = StyleSheet.create({
     borderBottomStyle: 'solid',
     paddingBottom: 5,
     paddingTop: 5,
+    minHeight: 20,
+    alignItems: 'flex-start',
   },
   column: {
     fontSize: 10,
+    lineHeight: 1.2,
+    padding: 2,
   },
   tableHeader: {
     backgroundColor: '#f1f1f1',
@@ -83,6 +87,43 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
 });
+
+// Helper function to wrap long text with smart wrapping
+const wrapText = (text: string, maxLength: number = 30) => {
+  if (!text || text.length <= maxLength) return text;
+  
+  const words = text.split(' ');
+  const lines = [];
+  let currentLine = '';
+  
+  for (const word of words) {
+    if ((currentLine + word).length <= maxLength) {
+      currentLine += (currentLine ? ' ' : '') + word;
+    } else {
+      if (currentLine) lines.push(currentLine);
+      currentLine = word;
+      
+      // If a single word is too long, break it
+      if (word.length > maxLength) {
+        const chunks = [];
+        for (let i = 0; i < word.length; i += maxLength) {
+          chunks.push(word.substring(i, i + maxLength));
+        }
+        lines.push(...chunks.slice(0, -1));
+        currentLine = chunks[chunks.length - 1];
+      }
+    }
+  }
+  
+  if (currentLine) lines.push(currentLine);
+  return lines.join('\n');
+};
+
+// Helper function to handle text wrapping without font size reduction
+const handleLongText = (text: string, maxLength: number = 30) => {
+  if (!text) return '';
+  return wrapText(text, maxLength);
+};
 
 // Define the data structure
 interface ReceiptData {
@@ -123,8 +164,8 @@ const ReceiptDocument = ({ data }: { data: ReceiptData }) => (
       {/* Header */}
       <View style={styles.header}>
         <View>
-          <Text>{data.storeInfo.name}</Text>
-          <Text style={styles.storeInfo}>โทรศัพท์: {data.storeInfo.phone}, อีเมล: {data.storeInfo.email}</Text>
+          <Text style={{ lineHeight: 1.3 }}>{handleLongText(data.storeInfo.name, 30)}</Text>
+          <Text style={[styles.storeInfo, { lineHeight: 1.3 }]}>โทรศัพท์: {data.storeInfo.phone}, อีเมล: {data.storeInfo.email}</Text>
         </View>
         <View>
           <Text style={styles.title}>ใบเสร็จรับเงิน</Text>
@@ -138,8 +179,8 @@ const ReceiptDocument = ({ data }: { data: ReceiptData }) => (
       <View style={{ flexDirection: 'row', marginBottom: 20 }}>
         <View style={{ width: '50%' }}>
           <Text style={{ fontSize: 10 }}>ลูกค้า:</Text>
-          <Text style={{ fontSize: 10 }}>{data.customerInfo.name}</Text>
-          <Text style={{ fontSize: 10 }}>{data.customerInfo.address}</Text>
+          <Text style={{ fontSize: 10, lineHeight: 1.3 }}>{handleLongText(data.customerInfo.name, 25)}</Text>
+          <Text style={{ fontSize: 10, lineHeight: 1.3 }}>{handleLongText(data.customerInfo.address, 40)}</Text>
           <Text style={{ fontSize: 10 }}>โทรศัพท์: {data.customerInfo.phone}</Text>
           <Text style={{ fontSize: 10 }}>อีเมล: {data.customerInfo.email}</Text>
         </View>
@@ -165,8 +206,8 @@ const ReceiptDocument = ({ data }: { data: ReceiptData }) => (
         {data.items.map((item, index) => (
           <View key={index} style={styles.row}>
             <Text style={[styles.column, styles.w10]}>{index + 1}</Text>
-            <Text style={[styles.column, styles.w15]}>{item.id}</Text>
-            <Text style={[styles.column, styles.w40]}>{item.name}</Text>
+            <Text style={[styles.column, styles.w15]}>{handleLongText(item.id, 8)}</Text>
+            <Text style={[styles.column, styles.w40]}>{handleLongText(item.name, 20)}</Text>
             <Text style={[styles.column, styles.w10, styles.right]}>{item.quantity}</Text>
             <Text style={[styles.column, styles.w15, styles.right]}>{item.unitPrice.toLocaleString()}</Text>
             <Text style={[styles.column, styles.w10, styles.right]}>{item.total.toLocaleString()}</Text>

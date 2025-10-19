@@ -15,6 +15,43 @@ Font.register({
   ]
 });
 
+// Helper function to wrap long text with smart wrapping
+const wrapText = (text: string, maxLength: number = 30) => {
+  if (!text || text.length <= maxLength) return text;
+  
+  const words = text.split(' ');
+  const lines = [];
+  let currentLine = '';
+  
+  for (const word of words) {
+    if ((currentLine + word).length <= maxLength) {
+      currentLine += (currentLine ? ' ' : '') + word;
+    } else {
+      if (currentLine) lines.push(currentLine);
+      currentLine = word;
+      
+      // If a single word is too long, break it
+      if (word.length > maxLength) {
+        const chunks = [];
+        for (let i = 0; i < word.length; i += maxLength) {
+          chunks.push(word.substring(i, i + maxLength));
+        }
+        lines.push(...chunks.slice(0, -1));
+        currentLine = chunks[chunks.length - 1];
+      }
+    }
+  }
+  
+  if (currentLine) lines.push(currentLine);
+  return lines.join('\n');
+};
+
+// Helper function to handle text wrapping without font size reduction
+const handleLongText = (text: string, maxLength: number = 30) => {
+  if (!text) return '';
+  return wrapText(text, maxLength);
+};
+
 // Create styles
 const styles = StyleSheet.create({
   page: {
@@ -82,8 +119,8 @@ const ShippingLabelDocument = ({ data }: { data: any }) => (
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>ชื่อและที่อยู่ผู้ส่ง</Text>
           <View style={styles.senderInfo}>
-            <Text style={styles.addressLine}>{data.storeInfo.name || ''}</Text>
-            <Text style={styles.addressLine}>{data.storeInfo.address || ''}</Text>
+            <Text style={[styles.addressLine, { lineHeight: 1.3 }]}>{handleLongText(data.storeInfo.name || '', 30)}</Text>
+            <Text style={[styles.addressLine, { lineHeight: 1.3 }]}>{handleLongText(data.storeInfo.address || '', 40)}</Text>
             <Text style={styles.contactInfo}>
               โทรศัพท์: {data.storeInfo.phone || ''} 
               {data.storeInfo.email && ` อีเมล: ${data.storeInfo.email}`}
@@ -95,8 +132,8 @@ const ShippingLabelDocument = ({ data }: { data: any }) => (
         {/* Receiver Section */}
         <View style={styles.receiverInfo}>
           <Text style={styles.receiverTitle}>ชื่อและที่อยู่ผู้รับ</Text>
-          <Text style={styles.addressLine}>{data.customerInfo.name || ''}</Text>
-          <Text style={styles.addressLine}>{data.customerInfo.address || ''}</Text>
+          <Text style={[styles.addressLine, { lineHeight: 1.3 }]}>{handleLongText(data.customerInfo.name || '', 30)}</Text>
+          <Text style={[styles.addressLine, { lineHeight: 1.3 }]}>{handleLongText(data.customerInfo.address || '', 40)}</Text>
           <Text style={styles.contactInfo}>
           {data.customerInfo.phone && ` โทรศัพท์:${data.customerInfo.phone || ''}`}
           </Text>
