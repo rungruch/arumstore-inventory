@@ -47,9 +47,14 @@ export default function salesPage() {
   const [hasNext, setHasNext] = useState(false); // Has next page
   const [hasPrev, setHasPrev] = useState(false); // Has previous page
   const [loading, setLoading] = useState(false); // Loading state
-  const [pageSize, setPageSize] = useState(10); // Default page size is 10
+  const [pageSize, setPageSize] = useState(20); // Default page size is 20
   const [trigger, setTrigger] = useState(false);
   const { hasPermission, currentUser } = useAuth(); // Get hasPermission and currentUser from AuthContext
+  
+  // Full search cache - stores all transactions for client-side search
+  const [allTransactionsCache, setAllTransactionsCache] = useState<any[]>([]);
+  const [isCacheLoaded, setIsCacheLoaded] = useState(false);
+  const [isLoadingCache, setIsLoadingCache] = useState(false);
 
   // Track employee activity on sales page
   useUserActivity({
@@ -158,6 +163,15 @@ export default function salesPage() {
     fetchData();
   }, [pageSize, trigger, statusFilter, paymentStatusFilter, shippingStatusFilter, currentPage]);
 
+  // Reload cache when data changes (new transaction added, etc.)
+  useEffect(() => {
+    if (isCacheLoaded) {
+      // Clear cache to force reload on next search
+      setIsCacheLoaded(false);
+      setAllTransactionsCache([]);
+    }
+  }, [trigger]);
+
   // Handle page size change
   const handlePageSizeChange = async (event: React.ChangeEvent<HTMLSelectElement>) => {
     const newSize = Number(event.target.value);
@@ -166,14 +180,42 @@ export default function salesPage() {
 
     try {
       setLoading(true);
-      const totalCount = await getTotalSellTransactionCount(statusFilter, paymentStatusFilter, shippingStatusFilter);
-      setTotalData(totalCount);
       
-      const result = await getSellTransactionPaginatedSimple(1, newSize, statusFilter, paymentStatusFilter, shippingStatusFilter);
-      setDatas(result.data);
-      setTotalPages(result.totalPages);
-      setHasNext(result.hasNext);
-      setHasPrev(result.hasPrev);
+      // If we're in search mode, re-apply search with new page size
+      if (search.trim() !== "" && isCacheLoaded) {
+        const searchLower = search.toLowerCase().trim();
+        const filteredTransactions = allTransactionsCache.filter((transaction) => {
+          const searchableFields = [
+            transaction.transaction_id?.toLowerCase() || '',
+            transaction.client_name?.toLowerCase() || '',
+            transaction.client_tel?.toLowerCase() || '',
+            transaction.client_email?.toLowerCase() || '',
+            transaction.tax_id?.toLowerCase() || '',
+            transaction.notes?.toLowerCase() || '',
+            transaction.shipping_address?.toLowerCase() || '',
+            ...(transaction.items?.map((item: any) => item.name?.toLowerCase() || '') || []),
+            ...(transaction.items?.map((item: any) => item.sku?.toLowerCase() || '') || [])
+          ];
+          return searchableFields.some(field => field.includes(searchLower));
+        });
+        
+        const paginatedResults = filteredTransactions.slice(0, newSize);
+        setDatas(paginatedResults);
+        setTotalData(filteredTransactions.length);
+        setTotalPages(Math.ceil(filteredTransactions.length / newSize));
+        setHasNext(filteredTransactions.length > newSize);
+        setHasPrev(false);
+      } else {
+        // Normal pagination
+        const totalCount = await getTotalSellTransactionCount(statusFilter, paymentStatusFilter, shippingStatusFilter);
+        setTotalData(totalCount);
+        
+        const result = await getSellTransactionPaginatedSimple(1, newSize, statusFilter, paymentStatusFilter, shippingStatusFilter);
+        setDatas(result.data);
+        setTotalPages(result.totalPages);
+        setHasNext(result.hasNext);
+        setHasPrev(result.hasPrev);
+      }
     } catch (error) {
       console.error("Error fetching data:", error);
     } finally {
@@ -189,7 +231,7 @@ export default function salesPage() {
         // Reset to paginated behavior when search is cleared
         setStatusFilter(OrderStatusFilter.ALL)
         setCurrentPage(1);
-        const totalCount = await getTotalSellTransactionCount(statusFilter, paymentStatusFilter, shippingStatusFilter); // Recalculate total categories
+        const totalCount = await getTotalSellTransactionCount(statusFilter, paymentStatusFilter, shippingStatusFilter);
         setTotalData(totalCount);
         
         const result = await getSellTransactionPaginatedSimple(1, pageSize, statusFilter, paymentStatusFilter, shippingStatusFilter);
@@ -198,14 +240,66 @@ export default function salesPage() {
         setHasNext(result.hasNext);
         setHasPrev(result.hasPrev);
       } else {
-        // Perform search and reset pagination
-        const filteredCategories = await getSellTransactionbyName(search);
+        // Load all transactions into cache if not already loaded
+        let cacheData = allTransactionsCache;
+        
+        if (!isCacheLoaded && !isLoadingCache) {
+          setIsLoadingCache(true);
+          try {
+            // Fetch all sell transactions (no filters for comprehensive search)
+            const allTransactions = await getSellTransactionPaginatedSimple(
+              1, 
+              5000, // Large number to get all records
+              OrderStatusFilter.ALL, 
+              PaymentStatusFilter.ALL, 
+              ShippingStatusFilter.ALL
+            );
+            cacheData = allTransactions.data; // Use local variable for immediate access
+            setAllTransactionsCache(allTransactions.data);
+            setIsCacheLoaded(true);
+          } catch (error) {
+            console.error("Error loading transaction cache:", error);
+            setIsLoadingCache(false);
+            setLoading(false);
+            return; // Exit if cache loading fails
+          } finally {
+            setIsLoadingCache(false);
+          }
+        }
+
+        // Perform client-side fuzzy search
+        const searchLower = search.toLowerCase().trim();
+        const filteredTransactions = cacheData.filter((transaction) => {
+          // Search across multiple fields for LIKE behavior
+          const searchableFields = [
+            transaction.transaction_id?.toLowerCase() || '',
+            transaction.client_name?.toLowerCase() || '',
+            transaction.client_tel?.toLowerCase() || '',
+            transaction.client_email?.toLowerCase() || '',
+            transaction.tax_id?.toLowerCase() || '',
+            transaction.notes?.toLowerCase() || '',
+            transaction.shipping_address?.toLowerCase() || '',
+            // Search in items as well
+            ...(transaction.items?.map((item: any) => item.name?.toLowerCase() || '') || []),
+            ...(transaction.items?.map((item: any) => item.sku?.toLowerCase() || '') || [])
+          ];
+          
+          // Check if any field contains the search term
+          return searchableFields.some(field => field.includes(searchLower));
+        });
+
         setStatusFilter(OrderStatusFilter.ALL)
-        setDatas(filteredCategories);
+        
+        // Client-side pagination for search results
+        const startIndex = 0; // Always show from beginning for search
+        const endIndex = pageSize;
+        const paginatedResults = filteredTransactions.slice(startIndex, endIndex);
+        
+        setDatas(paginatedResults);
         setCurrentPage(1);
-        setTotalData(filteredCategories.length); // Set total to match filtered results
-        setTotalPages(1); // Search results are not paginated
-        setHasNext(false);
+        setTotalData(filteredTransactions.length);
+        setTotalPages(Math.ceil(filteredTransactions.length / pageSize));
+        setHasNext(filteredTransactions.length > pageSize);
         setHasPrev(false);
       }
     } catch (error) {
@@ -221,7 +315,34 @@ export default function salesPage() {
     
     const nextPage = currentPage + 1;
     setCurrentPage(nextPage);
-    // The useEffect will handle fetching the new data
+    
+    // If we're in search mode, handle client-side pagination
+    if (search.trim() !== "" && isCacheLoaded) {
+      const searchLower = search.toLowerCase().trim();
+      const filteredTransactions = allTransactionsCache.filter((transaction) => {
+        const searchableFields = [
+          transaction.transaction_id?.toLowerCase() || '',
+          transaction.client_name?.toLowerCase() || '',
+          transaction.client_tel?.toLowerCase() || '',
+          transaction.client_email?.toLowerCase() || '',
+          transaction.tax_id?.toLowerCase() || '',
+          transaction.notes?.toLowerCase() || '',
+          transaction.shipping_address?.toLowerCase() || '',
+          ...(transaction.items?.map((item: any) => item.name?.toLowerCase() || '') || []),
+          ...(transaction.items?.map((item: any) => item.sku?.toLowerCase() || '') || [])
+        ];
+        return searchableFields.some(field => field.includes(searchLower));
+      });
+      
+      const startIndex = (nextPage - 1) * pageSize;
+      const endIndex = startIndex + pageSize;
+      const paginatedResults = filteredTransactions.slice(startIndex, endIndex);
+      
+      setDatas(paginatedResults);
+      setHasNext(endIndex < filteredTransactions.length);
+      setHasPrev(nextPage > 1);
+    }
+    // The useEffect will handle fetching the new data for regular pagination
   };
 
   // Handle previous page navigation
@@ -230,7 +351,34 @@ export default function salesPage() {
     
     const prevPage = currentPage - 1;
     setCurrentPage(prevPage);
-    // The useEffect will handle fetching the new data
+    
+    // If we're in search mode, handle client-side pagination
+    if (search.trim() !== "" && isCacheLoaded) {
+      const searchLower = search.toLowerCase().trim();
+      const filteredTransactions = allTransactionsCache.filter((transaction) => {
+        const searchableFields = [
+          transaction.transaction_id?.toLowerCase() || '',
+          transaction.client_name?.toLowerCase() || '',
+          transaction.client_tel?.toLowerCase() || '',
+          transaction.client_email?.toLowerCase() || '',
+          transaction.tax_id?.toLowerCase() || '',
+          transaction.notes?.toLowerCase() || '',
+          transaction.shipping_address?.toLowerCase() || '',
+          ...(transaction.items?.map((item: any) => item.name?.toLowerCase() || '') || []),
+          ...(transaction.items?.map((item: any) => item.sku?.toLowerCase() || '') || [])
+        ];
+        return searchableFields.some(field => field.includes(searchLower));
+      });
+      
+      const startIndex = (prevPage - 1) * pageSize;
+      const endIndex = startIndex + pageSize;
+      const paginatedResults = filteredTransactions.slice(startIndex, endIndex);
+      
+      setDatas(paginatedResults);
+      setHasNext(endIndex < filteredTransactions.length);
+      setHasPrev(prevPage > 1);
+    }
+    // The useEffect will handle fetching the new data for regular pagination
   };
 
   const handleStatusChange = async (
@@ -1429,18 +1577,27 @@ export default function salesPage() {
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
                     </svg>
                   </div>
-                  ค้นหาข้อมูล
+                  ค้นหาข้อมูลแบบเต็มรูปแบบ
+                  {isCacheLoaded && (
+                    <span className="ml-2 text-xs bg-green-100 dark:bg-green-900 text-green-700 dark:text-green-300 px-2 py-0.5 rounded-full">
+                      ✓ พร้อมใช้งาน
+                    </span>
+                  )}
                 </label>
                 <div className="relative group">
                   <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                    <svg className="h-5 w-5 text-gray-400 group-focus-within:text-blue-500 transition-colors duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
-                    </svg>
+                    {isLoadingCache ? (
+                      <div className="animate-spin rounded-full h-5 w-5 border-t-2 border-b-2 border-blue-500"></div>
+                    ) : (
+                      <svg className="h-5 w-5 text-gray-400 group-focus-within:text-blue-500 transition-colors duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                      </svg>
+                    )}
                   </div>
                   <input
                     type="text"
-                    placeholder="ค้นหาโดยชื่อลูกค้า..."
-                    className="block w-full pl-12 pr-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl leading-5 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 shadow-sm hover:shadow-md focus:shadow-lg"
+                    placeholder="ค้นหาทุกฟิลด์: ชื่อ, เบอร์, อีเมล, เลขผู้เสียภาษี, รหัสสินค้า, ชื่อสินค้า..."
+                    className="block w-full pl-12 pr-24 py-3 border border-gray-300 dark:border-gray-600 rounded-xl leading-5 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 shadow-sm hover:shadow-md focus:shadow-lg"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     onKeyDown={(e) => {
@@ -1449,7 +1606,44 @@ export default function salesPage() {
                         handleSearch();
                       }
                     }}
+                    disabled={isLoadingCache}
                   />
+                  <div className="absolute inset-y-0 right-0 pr-2 flex items-center">
+                    <button
+                      onClick={handleSearch}
+                      disabled={isLoadingCache || loading}
+                      className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
+                        isLoadingCache || loading
+                          ? 'bg-gray-300 dark:bg-gray-600 text-gray-500 cursor-not-allowed'
+                          : 'bg-blue-600 hover:bg-blue-700 text-white shadow-sm hover:shadow-md'
+                      }`}
+                    >
+                      {isLoadingCache || loading ? (
+                        <span className="flex items-center gap-1">
+                          <div className="animate-spin rounded-full h-3 w-3 border-t-2 border-b-2 border-white"></div>
+                          รอ...
+                        </span>
+                      ) : (
+                        'ค้นหา'
+                      )}
+                    </button>
+                  </div>
+                </div>
+                {/* Search Info */}
+                <div className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                  {isCacheLoaded ? (
+                    <span className="flex items-center gap-1">
+                      <svg className="w-3 h-3 text-green-500" fill="currentColor" viewBox="0 0 20 20">
+                        <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                      </svg>
+                      ค้นหาได้ทันทีจาก {allTransactionsCache.length} รายการ (ไม่ต้องรอโหลด)
+                    </span>
+                  ) : (
+                    <div className="flex items-center gap-1">
+                    <span>🔍 ไม่ควรกดรีเฟรชหน้าบ่อย ๆ เพื่อลดการใช้แบนด์วิธ</span>
+                    <span>💡 ครั้งแรกจะโหลดข้อมูลทั้งหมด (~1-2 วินาที) หลังจากนั้นค้นหาแบบทันที</span>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -2509,13 +2703,23 @@ export default function salesPage() {
               <option value="20">20</option>
               <option value="50">50</option>
             </select>
+            {search.trim() !== "" && isCacheLoaded && (
+              <span className="text-xs text-blue-600 dark:text-blue-400 font-medium">
+                🔍 ค้นหาแบบ Full Search
+              </span>
+            )}
+            {isLoadingCache && (
+              <span className="text-xs text-orange-600 dark:text-orange-400 font-medium animate-pulse">
+                ⏳ กำลังโหลดข้อมูลทั้งหมด...
+              </span>
+            )}
           </div>
 
           <div className="flex items-center space-x-3">
             <button
               onClick={handlePrevPage}
-              disabled={!hasPrev || search.trim() !== ""}
-              className={`px-4 py-2 rounded-lg transition-all duration-200 flex items-center justify-center min-w-[40px] ${!hasPrev || search.trim() !== ""
+              disabled={!hasPrev}
+              className={`px-4 py-2 rounded-lg transition-all duration-200 flex items-center justify-center min-w-[40px] ${!hasPrev
                 ? "bg-gray-100 dark:bg-gray-700 text-gray-400 dark:text-gray-500 cursor-not-allowed"
                 : "bg-slate-700 dark:bg-slate-600 text-white hover:bg-slate-800 dark:hover:bg-slate-700 shadow-md hover:shadow-lg transform hover:scale-105"
                 }`}
@@ -2527,8 +2731,8 @@ export default function salesPage() {
             </div>
             <button
               onClick={handleNextPage}
-              disabled={!hasNext || search.trim() !== ""}
-              className={`px-4 py-2 rounded-lg transition-all duration-200 flex items-center justify-center min-w-[40px] ${!hasNext || search.trim() !== ""
+              disabled={!hasNext}
+              className={`px-4 py-2 rounded-lg transition-all duration-200 flex items-center justify-center min-w-[40px] ${!hasNext
                 ? "bg-gray-100 dark:bg-gray-700 text-gray-400 dark:text-gray-500 cursor-not-allowed"
                 : "bg-slate-700 dark:bg-slate-600 text-white hover:bg-slate-800 dark:hover:bg-slate-700 shadow-md hover:shadow-lg transform hover:scale-105"
                 }`}
