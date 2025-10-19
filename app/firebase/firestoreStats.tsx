@@ -23,9 +23,10 @@ import {
    * Get today's income summary from sell transactions
    * @param {Date} date - The date to calculate income for (defaults to today)
    * @param {boolean} excludeCancelled - Whether to exclude cancelled orders (default: true)
+   * @param {boolean} excludePending - Whether to exclude pending orders (default: false)
    * @returns {Promise<{totalIncome: number, transactionCount: number, itemCount: number}>}
    */
-  export async function getDailyIncomeSummary(date: Date = new Date(), excludeCancelled: boolean = true): Promise<{
+  export async function getDailyIncomeSummary(date: Date = new Date(), excludeCancelled: boolean = true, excludePending: boolean = false): Promise<{
     totalIncome: number;
     transactionCount: number;
     itemCount: number;
@@ -45,11 +46,20 @@ import {
         where("created_date", "<=", endOfDay)
       ];
       
-      // Add condition to exclude cancelled orders if specified
+      // Build array of statuses to exclude
+      const excludedStatuses = [];
       if (excludeCancelled) {
-        conditions.push(where("status", "!=", OrderStatus.CANCELLED));
+        excludedStatuses.push(OrderStatus.CANCELLED);
+      }
+      if (excludePending) {
+        excludedStatuses.push(OrderStatus.PENDING);
       }
       
+      // Add condition to exclude specified statuses
+      if (excludedStatuses.length > 0) {
+        conditions.push(where("status", "not-in", excludedStatuses));
+      }
+
       const q = query(
         collection(db, "transactions"),
         ...conditions,
@@ -171,9 +181,10 @@ import {
    * Calculate monthly income by SKU from sell transactions
    * @param {Date} date - The month to calculate income for (any date within the month)
    * @param {boolean} excludeCancelled - Whether to exclude cancelled orders (default: true)
+   * @param {boolean} excludePending - Whether to exclude pending orders (default: false)
    * @returns {Promise<MonthlyIncome>} - Returns income data grouped by SKU and sell method
    */
-  export async function getMonthlyIncomeByDate(date: Date = new Date(), excludeCancelled: boolean = true): Promise<MonthlyIncome> {
+  export async function getMonthlyIncomeByDate(date: Date = new Date(), excludeCancelled: boolean = true, excludePending: boolean = false): Promise<MonthlyIncome> {
     // Calculate the start and end of the month
     const startDate = new Date(date.getFullYear(), date.getMonth(), 1);
     const endDate = new Date(date.getFullYear(), date.getMonth() + 1, 0, 23, 59, 59, 999);
@@ -186,9 +197,18 @@ import {
         where("created_date", "<=", endDate)
       ];
       
-      // Add condition to exclude cancelled orders if specified
+      // Build array of statuses to exclude
+      const excludedStatuses = [];
       if (excludeCancelled) {
-        conditions.push(where("status", "!=", OrderStatus.CANCELLED));
+        excludedStatuses.push(OrderStatus.CANCELLED);
+      }
+      if (excludePending) {
+        excludedStatuses.push(OrderStatus.PENDING);
+      }
+      
+      // Add condition to exclude specified statuses
+      if (excludedStatuses.length > 0) {
+        conditions.push(where("status", "not-in", excludedStatuses));
       }
       
       const q = query(
@@ -365,15 +385,17 @@ import {
   /**
    * Get monthly income summaries for multiple months
    * @param {number} numberOfMonths - Number of months to include (including current)
+   * @param {boolean} excludeCancelled - Whether to exclude cancelled orders (default: true)
+   * @param {boolean} excludePending - Whether to exclude pending orders (default: false)
    * @returns {Promise<Array<{month: string, year: number, totalIncome: number}>>}
    */
-  export async function getPeriodMonthlyIncomeSummary(numberOfMonths: number = 6): Promise<Array<{ month: string; year: number; totalIncome: number; }>> {
+  export async function getPeriodMonthlyIncomeSummary(numberOfMonths: number = 6, excludeCancelled: boolean = true, excludePending: boolean = false): Promise<Array<{ month: string; year: number; totalIncome: number; }>> {
     const results = [];
     const currentDate = new Date();
     
     for (let i = 0; i < numberOfMonths; i++) {
       const targetDate = new Date(currentDate.getFullYear(), currentDate.getMonth() - i, 1);
-      const monthlyIncome = await getMonthlyIncomeByDate(targetDate);
+      const monthlyIncome = await getMonthlyIncomeByDate(targetDate, excludeCancelled, excludePending);
       
       const monthName = targetDate.toLocaleString('default', { month: 'long' });
       results.push({
@@ -452,14 +474,18 @@ import {
    * Get top selling products for a specific month
    * @param {Date} date - The month to analyze
    * @param {number} limit - Maximum number of products to return
+   * @param {boolean} excludeCancelled - Whether to exclude cancelled orders (default: true)
+   * @param {boolean} excludePending - Whether to exclude pending orders (default: false)
    * @returns {Promise<Array<{sku: string, name: string, totalIncome: number, quantity: number}>>}
    */
   export async function getTopSellingProducts(
     date: Date = new Date(), 
-    limit: number = 5
+    limit: number = 5,
+    excludeCancelled: boolean = true,
+    excludePending: boolean = false
   ): Promise<Array<{ sku: string; name: string; totalIncome: number; quantity: number; }>> {
-    const monthlyIncome = await getMonthlyIncomeByDate(date);
-    
+    const monthlyIncome = await getMonthlyIncomeByDate(date, excludeCancelled, excludePending);
+
     // Sort products by totalIncome in descending order to get true "top selling" products
     const sortedProducts = [...monthlyIncome.skus].sort((a, b) => b.totalIncome - a.totalIncome);
     
@@ -1151,12 +1177,14 @@ import {
  * @param {Date} startDate - Start date of the period
  * @param {Date} endDate - End date of the period
  * @param {boolean} excludeCancelled - Whether to exclude cancelled orders (default: true)
+ * @param {boolean} excludePending - Whether to exclude pending orders (default: false)
  * @returns {Promise<{periodSales: number, previousPeriodSales: number, growthPercent: number, orderCount: number, itemCount: number}>}
  */
 export async function getPeriodSalesComparison(
   startDate: Date,
   endDate: Date,
-  excludeCancelled: boolean = true
+  excludeCancelled: boolean = true,
+  excludePending: boolean = false
 ): Promise<{
   periodSales: number;
   previousPeriodSales: number;
@@ -1188,10 +1216,19 @@ export async function getPeriodSalesComparison(
       where("created_date", "<=", prevPeriodEnd)
     ];
     
-    // Add condition to exclude cancelled orders if specified
+    // Build array of statuses to exclude
+    const excludedStatuses = [];
     if (excludeCancelled) {
-      currentPeriodConditions.push(where("status", "!=", OrderStatus.CANCELLED));
-      prevPeriodConditions.push(where("status", "!=", OrderStatus.CANCELLED));
+      excludedStatuses.push(OrderStatus.CANCELLED);
+    }
+    if (excludePending) {
+      excludedStatuses.push(OrderStatus.PENDING);
+    }
+    
+    // Add condition to exclude specified statuses
+    if (excludedStatuses.length > 0) {
+      currentPeriodConditions.push(where("status", "not-in", excludedStatuses));
+      prevPeriodConditions.push(where("status", "not-in", excludedStatuses));
     }
     
     // Query for current period
@@ -1286,12 +1323,14 @@ export async function getPeriodSalesComparison(
  * @param {Date} startDate - Start date of the period
  * @param {Date} endDate - End date of the period
  * @param {boolean} excludeCancelled - Whether to exclude cancelled orders (default: true)
+ * @param {boolean} excludePending - Whether to exclude pending orders (default: false)
  * @returns {Promise<{periodSales: number, previousPeriodSales: number, growthPercent: number, orderCount: number, itemCount: number}>}
  */
 export async function getCachedPeriodSalesComparison(
   startDate: Date,
   endDate: Date,
-  excludeCancelled: boolean = true
+  excludeCancelled: boolean = true,
+  excludePending: boolean = false
 ): Promise<{
   periodSales: number;
   previousPeriodSales: number;
@@ -1303,16 +1342,18 @@ export async function getCachedPeriodSalesComparison(
     // Create a unique cache ID based on parameters
     const startDateStr = `${startDate.getFullYear()}-${String(startDate.getMonth() + 1).padStart(2, '0')}-${String(startDate.getDate()).padStart(2, '0')}`;
     const endDateStr = `${endDate.getFullYear()}-${String(endDate.getMonth() + 1).padStart(2, '0')}-${String(endDate.getDate()).padStart(2, '0')}`;
-    const cacheDocId = `period_sales_comparison_${startDateStr}_${endDateStr}_${excludeCancelled ? 'excl' : 'incl'}`;
+    const cacheDocId = `period_sales_comparison_${startDateStr}_${endDateStr}_${excludeCancelled ? 'excl' : 'incl'}_${excludePending ? 'nopend' : 'inclpend'}`;
     
     const docRef = doc(db, "hourly_stats", cacheDocId);
     const docSnap = await getDoc(docRef);
 
+    console.log(`Checking cache for period sales comparison: ${cacheDocId}`);
     let salesComparisonData;
 
     if (!docSnap.exists()) {
+      console.log("Cache miss for period sales comparison, fetching fresh data.");
       // Get fresh period sales comparison data
-      salesComparisonData = await getPeriodSalesComparison(startDate, endDate, excludeCancelled);
+      salesComparisonData = await getPeriodSalesComparison(startDate, endDate, excludeCancelled, excludePending);
       
       // Set the data in the hourly_stats document
       await setDoc(docRef, {
@@ -1321,17 +1362,20 @@ export async function getCachedPeriodSalesComparison(
         parameters: {
           startDate: startDate.toISOString(),
           endDate: endDate.toISOString(),
-          excludeCancelled
+          excludeCancelled,
+          excludePending
         }
       });
     }
     else {
+      console.log("Cache hit for period sales comparison, using cached data.");
       const cachedData = docSnap.data();
+      console.log("Cached data parameters:", cachedData.parameters);
       
       // If the data is older than 1 hour, refresh it
       if (cachedData.updated_at.seconds < Date.now() / 1000 - 3600) {
         // Get fresh period sales comparison data
-        salesComparisonData = await getPeriodSalesComparison(startDate, endDate, excludeCancelled);
+        salesComparisonData = await getPeriodSalesComparison(startDate, endDate, excludeCancelled, excludePending);
         
         // Update the cached data
         await setDoc(docRef, {
@@ -1340,7 +1384,8 @@ export async function getCachedPeriodSalesComparison(
           parameters: {
             startDate: startDate.toISOString(),
             endDate: endDate.toISOString(),
-            excludeCancelled
+            excludeCancelled,
+            excludePending
           }
         });
       } else {
@@ -1359,7 +1404,7 @@ export async function getCachedPeriodSalesComparison(
   } catch (error) {
     console.error("Error fetching cached period sales comparison:", error);
     // Fallback to non-cached function if cache fails
-    return getPeriodSalesComparison(startDate, endDate, excludeCancelled);
+    return getPeriodSalesComparison(startDate, endDate, excludeCancelled, excludePending);
   }
 }
 
