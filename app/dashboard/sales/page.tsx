@@ -478,7 +478,7 @@ const SalesDashboardPage = () => {
       <SalesByMarketplace startDate={dateRange.startDate} endDate={dateRange.endDate} />
       
       {/* Table for best selling products in period */}
-      <div className="bg-white dark:bg-zinc-800 rounded-xl p-5 shadow-md border border-gray-100 dark:border-gray-700 mb-6">
+      <div className="mt-6 bg-white dark:bg-zinc-800 rounded-xl p-5 shadow-md border border-gray-100 dark:border-gray-700 mb-6">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-5 gap-4">
           <span className="font-semibold text-gray-800 dark:text-white">สินค้าขายดีประจำเดือน {currentMonth}</span>
           <div className="flex items-center gap-3">
