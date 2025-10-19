@@ -43,6 +43,10 @@ export function getMenuList(): Group[] {
             label: "ภาพรวม"
           },
           {
+            href: "/dashboard/sales/confirm",
+            label: "ยอดขายยืนยัน"
+          },
+          {
             href: "/dashboard/sales",
             label: "ยอดขาย"
           },

@@ -18,6 +18,7 @@ const menuItems: MenuItem[] = [
     icon: <FaChartBar />,
     subMenu: [
       { title: "ภาพรวม", path: "/dashboard"},
+      {title: "ยอดขายยืนยัน", path: "/dashboard/sales/confirm" },
       { title: "ยอดขาย", path: "/dashboard/sales" },
       { title: "ยอดซื้อ", path: "/dashboard/purchases" },
       { title: "สินค้า", path: "/dashboard/products" },
