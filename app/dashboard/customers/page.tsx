@@ -142,7 +142,7 @@ const CustomerDashboardPage = () => {
                     cx="50%"
                     cy="50%"
                     labelLine={false}
-                    label={({ name, percent }) => `${name}: ${(percent * 100).toFixed(1)}%`}
+                    label={(entry: any) => `${entry.name}: ${(Number(entry.percent) * 100).toFixed(1)}%`}
                     outerRadius={90}
                     fill="#8884d8"
                     dataKey="value"
@@ -182,7 +182,7 @@ const CustomerDashboardPage = () => {
                     cx="50%"
                     cy="50%"
                     labelLine={false}
-                    label={({ name, percent }) => `${name}: ${(percent * 100).toFixed(1)}%`}
+                    label={(entry: any) => `${entry.name}: ${(Number(entry.percent) * 100).toFixed(1)}%`}
                     outerRadius={90}
                     fill="#8884d8"
                     dataKey="value"

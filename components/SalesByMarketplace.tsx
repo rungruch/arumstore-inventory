@@ -130,7 +130,7 @@ export default function SalesByMarketplace({ startDate, endDate }: SalesMethodPr
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
-                    data={sellMethodData}
+                    data={sellMethodData as any}
                     cx="50%"
                     cy="50%"
                     innerRadius={60}
