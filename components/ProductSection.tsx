@@ -13,6 +13,7 @@ interface Product {
   product_name: string;
   quantity: number;
   price: number;
+  buy_price?: number;
   discount?: number;
   total: number;
   stock?: number;
@@ -331,6 +332,7 @@ if (numericValue < 0) {
         product_name: product.name,
         quantity: 1,
         price: product.price.sell_price,
+        buy_price: product.price.buy_price || 0,
         discount: 0,
         total: product.price.sell_price,
         stock: stockAmount,

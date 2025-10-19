@@ -44,12 +44,18 @@ export interface SellTransaction {
   status: string;
   items: {
     product_id: string;
+    sku: string;
     quantity: number;
     unit_price: number;
+    buy_price?: number;
     discount: number;
     subtotal: number;
+    item_profit?: number;
   }[];
   total_amount: number;
+  total_cost?: number;
+  total_profit?: number;
+  profit_margin?: number;
   payment_method: string;
   payment_status: string;
   shipping_status?: string;

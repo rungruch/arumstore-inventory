@@ -3,13 +3,17 @@
 import { useEffect, useState } from "react";
 import { useUserActivity } from "@/hooks/useUserActivity";
 import { 
-  getPeriodMonthlyIncomeSummary, 
-  getTopSellingProducts, 
-  getMonthlyIncomeByDate,
   getDailyIncomeSummary,
-  getYearlySales,
+  getDailyIncomeSummaryConfirmed,
   getCachedProductCountByWarehouse,
-  getDailyIncomeSummaryConfirmed
+  getCachedDailyProfitSummary,
+  getCachedDailyProfitSummaryAll,
+  getCachedMonthlyProfitByDate,
+  getCachedYearlyProfit,
+  getCachedMonthlyIncomeByDate,
+  getCachedYearlySales,
+  getCachedTopSellingProducts,
+  getCachedPeriodMonthlyIncomeSummary
 } from "@/app/firebase/firestoreStats";
 import { 
   LineChart, 
@@ -29,6 +33,7 @@ import {
   BarChart3, 
   Building2, 
   ChevronDown,
+  TrendingUp,
 } from "lucide-react";
 
 const DashboardPage = () => {
@@ -43,8 +48,15 @@ const DashboardPage = () => {
   const [summary, setSummary] = useState({
     todaySales: 0,
     todaySalesConfirmed: 0,
+    todayProfit: 0,
+    todayProfitAll: 0,
+    todayProfitMargin: 0,
     monthlySales: 0,
+    monthlyProfit: 0,
+    monthlyProfitMargin: 0,
     totalSales: 0,
+    totalProfit: 0,
+    totalProfitMargin: 0,
     inventoryValue: 0,
   });
   
@@ -70,22 +82,32 @@ const DashboardPage = () => {
         const todaySales = await getDailyIncomeSummary(now);
         const todaySalesConfirmed = await getDailyIncomeSummaryConfirmed(now);
 
-        // Fetch sales chart data - last 3 months
-        const salesSummary = await getPeriodMonthlyIncomeSummary(3);
+        // Fetch daily profit for today (cached)
+        const todayProfitData = await getCachedDailyProfitSummary(now);
+        const todayProfitDataAll = await getCachedDailyProfitSummaryAll(now);
+
+        // Fetch sales chart data - last 3 months (cached)
+        const salesSummary = await getCachedPeriodMonthlyIncomeSummary(3);
         setSalesChart(salesSummary.map((m) => ({ 
           name: m.month.substring(0, 3), 
           value: m.totalIncome 
         })).reverse());
 
-        // Fetch top selling products for this month
-        const top = await getTopSellingProducts(now, 10);
+        // Fetch top selling products for this month (cached)
+        const top = await getCachedTopSellingProducts(now, 10);
         setTopProducts(top);
 
-        // Fetch summary for this month
-        const monthly = await getMonthlyIncomeByDate(now);
+        // Fetch summary for this month (cached)
+        const monthly = await getCachedMonthlyIncomeByDate(now);
 
-        // Fetch yearly sales total for the current year
-        const yearly = await getYearlySales(now.getFullYear());
+        // Fetch monthly profit (cached)
+        const monthlyProfitData = await getCachedMonthlyProfitByDate(now);
+
+        // Fetch yearly sales total for the current year (cached)
+        const yearly = await getCachedYearlySales(now.getFullYear());
+
+        // Fetch yearly profit (cached)
+        const yearlyProfitData = await getCachedYearlyProfit(now.getFullYear());
 
         // Fetch warehouse inventory data for pie chart
         const warehouseData = await getCachedProductCountByWarehouse();
@@ -98,8 +120,15 @@ const DashboardPage = () => {
         setSummary({
           todaySales: todaySales.totalIncome,
           todaySalesConfirmed: todaySalesConfirmed.totalIncome,
+          todayProfit: todayProfitData.totalProfit,
+          todayProfitAll: todayProfitDataAll.totalProfit,
+          todayProfitMargin: todayProfitData.profitMargin,
           monthlySales: monthly.allIncome,
+          monthlyProfit: monthlyProfitData.totalProfit,
+          monthlyProfitMargin: monthlyProfitData.profitMargin,
           totalSales: yearly, // Now using the yearly sales instead of monthly
+          totalProfit: yearlyProfitData.totalProfit,
+          totalProfitMargin: yearlyProfitData.profitMargin,
           inventoryValue: warehouseData.reduce((sum: any, w: { count: any; }) => sum + w.count, 0),
         });
 
@@ -180,6 +209,69 @@ const DashboardPage = () => {
           <div className="flex items-center">
             <Building2 className="mr-3 text-purple-500 dark:text-purple-400" size={20} />
             <span className="text-2xl font-bold text-gray-800 dark:text-white">{loading ? "-" : formatCurrency(summary.inventoryValue)}</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Profit Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
+        <div className="bg-gradient-to-br from-emerald-50 to-green-50 dark:from-emerald-900/20 dark:to-green-900/20 rounded-xl p-5 shadow-md hover:shadow-lg transition-all duration-300 border border-emerald-200 dark:border-emerald-700">
+          <span className="text-emerald-700 dark:text-emerald-300 text-sm font-medium mb-2 block">กำไรวันนี้ (ยืนยันแล้ว)</span>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center">
+              <TrendingUp className="mr-3 text-emerald-600 dark:text-emerald-400" size={20} />
+              <span className="text-2xl font-bold text-emerald-800 dark:text-emerald-200">{loading ? "-" : formatCurrency(summary.todayProfit)}</span>
+            </div>
+          </div>
+          <div className="mt-2">
+            <span className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">
+              อัตรากำไร {loading ? "-" : summary.todayProfitMargin.toFixed(1)}%
+            </span>
+          </div>
+        </div>
+
+        <div className="bg-gradient-to-br from-teal-50 to-cyan-50 dark:from-teal-900/20 dark:to-cyan-900/20 rounded-xl p-5 shadow-md hover:shadow-lg transition-all duration-300 border border-teal-200 dark:border-teal-700">
+          <span className="text-teal-700 dark:text-teal-300 text-sm font-medium mb-2 block">กำไรวันนี้ (ทั้งหมด)</span>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center">
+              <TrendingUp className="mr-3 text-teal-600 dark:text-teal-400" size={20} />
+              <span className="text-2xl font-bold text-teal-800 dark:text-teal-200">{loading ? "-" : formatCurrency(summary.todayProfitAll)}</span>
+            </div>
+          </div>
+          <div className="mt-2">
+            <span className="text-xs text-gray-500 dark:text-gray-400">
+              รวมคำสั่งซื้อทุกสถานะ (ยกเว้นยกเลิก)
+            </span>
+          </div>
+        </div>
+
+        <div className="bg-gradient-to-br from-green-50 to-lime-50 dark:from-green-900/20 dark:to-lime-900/20 rounded-xl p-5 shadow-md hover:shadow-lg transition-all duration-300 border border-green-200 dark:border-green-700">
+          <span className="text-green-700 dark:text-green-300 text-sm font-medium mb-2 block">กำไรเดือน {currentMonth}</span>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center">
+              <TrendingUp className="mr-3 text-green-600 dark:text-green-400" size={20} />
+              <span className="text-2xl font-bold text-green-800 dark:text-green-200">{loading ? "-" : formatCurrency(summary.monthlyProfit)}</span>
+            </div>
+          </div>
+          <div className="mt-2">
+            <span className="text-xs text-green-600 dark:text-green-400 font-medium">
+              อัตรากำไร {loading ? "-" : summary.monthlyProfitMargin.toFixed(1)}%
+            </span>
+          </div>
+        </div>
+
+        <div className="bg-gradient-to-br from-lime-50 to-yellow-50 dark:from-lime-900/20 dark:to-yellow-900/20 rounded-xl p-5 shadow-md hover:shadow-lg transition-all duration-300 border border-lime-200 dark:border-lime-700">
+          <span className="text-lime-700 dark:text-lime-300 text-sm font-medium mb-2 block">กำไรรวมทั้งปี {new Date().getFullYear() + 543}</span>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center">
+              <TrendingUp className="mr-3 text-lime-600 dark:text-lime-400" size={20} />
+              <span className="text-2xl font-bold text-lime-800 dark:text-lime-200">{loading ? "-" : formatCurrency(summary.totalProfit)}</span>
+            </div>
+          </div>
+          <div className="mt-2">
+            <span className="text-xs text-lime-600 dark:text-lime-400 font-medium">
+              อัตรากำไร {loading ? "-" : summary.totalProfitMargin.toFixed(1)}%
+            </span>
           </div>
         </div>
       </div>

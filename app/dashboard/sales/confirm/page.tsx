@@ -2,11 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { 
-  getPeriodMonthlyIncomeSummary, 
-  getTopSellingProducts, 
-  getMonthlyIncomeByDate,
+  getCachedPeriodMonthlyIncomeSummary, 
+  getCachedTopSellingProducts, 
+  getCachedMonthlyIncomeByDate,
   getDailyIncomeSummary,
-  getYearlySales,
+  getCachedYearlySales,
   getCachedPeriodSalesComparison
 } from "@/app/firebase/firestoreStats";
 import SalesByMarketplace from "@/components/SalesByMarketplace";
@@ -82,19 +82,19 @@ const SalesDashboardPage = () => {
         const diffMonths = (end.getFullYear() - start.getFullYear()) * 12 + (end.getMonth() - start.getMonth()) + 1;
         const monthsToFetch = Math.min(diffMonths, 12); // Limit to 12 months max for chart readability
         
-        // Fetch sales chart data based on selected date range
-        const salesSummary = await getPeriodMonthlyIncomeSummary(monthsToFetch, true, true);
+        // Fetch sales chart data based on selected date range (cached - confirmed only)
+        const salesSummary = await getCachedPeriodMonthlyIncomeSummary(monthsToFetch, true, true);
         setSalesChart(salesSummary.map((m) => ({ 
           name: m.month.substring(0, 3), 
           value: m.totalIncome 
         })).reverse());
         
-        // Fetch top selling products for this month
-        const top = await getTopSellingProducts(now, 10, true, true);
+        // Fetch top selling products for this month (cached - confirmed only)
+        const top = await getCachedTopSellingProducts(now, 10, true, true);
         setTopProducts(top);
         
-        // Fetch summary for this month
-        const monthly = await getMonthlyIncomeByDate(now, true, true);
+        // Fetch summary for this month (cached - confirmed only)
+        const monthly = await getCachedMonthlyIncomeByDate(now, true, true);
 
         // Get period comparison data (real data with caching) - exclude pending orders for confirmed status
         const periodComparison = await getCachedPeriodSalesComparison(start, end, true, true);
@@ -210,7 +210,7 @@ const SalesDashboardPage = () => {
         <div>
           <h1 className="text-2xl font-bold text-gray-800 dark:text-white">ยอดขายยืนยัน</h1>
           <span className="text-xs text-gray-400 dark:text-gray-500 mt-1 block">
-            📊 ข้อมูลแคช | รีเฟรชทุก 1 ชั่วโมง
+            📊 ข้อมูลแคช | รีเฟรชทุก 30 นาที - 1 ชั่วโมง | ยอดยืนยันเท่านั้น
           </span>
         </div>
         

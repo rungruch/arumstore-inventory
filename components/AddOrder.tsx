@@ -27,6 +27,7 @@ interface formOrderItem {
     quantity: number;
     initial_quantity: number;
     price: number;
+    buy_price?: number;
     discount: number;
     subtotal: number;
     warehouse_id: string;  
@@ -75,6 +76,9 @@ interface FormattedOrderData extends OrderState {
   total_amount: number;
   total_vat: number;
   total_amount_no_vat: number;
+  total_cost?: number;
+  total_profit?: number;
+  profit_margin?: number;
   payment_method: string;
   payment_status: string;
   shipping_status: string;
@@ -423,6 +427,14 @@ export default function AddSellOrderForm({
       setIsSubmitting(true);
       setValidationError("");
 
+    // Calculate total cost and profit
+    const totalCost = orderItems
+      .filter(item => item.id !== '')
+      .reduce((sum, item) => sum + ((item.buy_price || 0) * item.quantity), 0);
+    
+    const totalProfit = totalOrderAmount - totalCost - orderState.shipping_cost;
+    const profitMargin = totalOrderAmount > 0 ? (totalProfit / totalOrderAmount) * 100 : 0;
+
     const formattedTransactionData: FormattedOrderData = {
       // Explicitly set each field with sanitized values instead of spreading orderState
       transaction_id: sanitizeValue(orderState.transaction_id),
@@ -452,6 +464,7 @@ export default function AddSellOrderForm({
         unit_type: item.unit_type,
         initial_quantity: item.stock,
         price: item.price,
+        buy_price: item.buy_price || 0,
         discount: item.discount,
         subtotal: item.total,
         warehouse_id: sanitizeValue(orderState.warehouse),
@@ -461,6 +474,9 @@ export default function AddSellOrderForm({
       total_amount_no_vat: totalOrderAmountNoVat,
       total_vat: totalVatAmount,
       total_amount: totalOrderAmount,
+      total_cost: totalCost,
+      total_profit: totalProfit,
+      profit_margin: profitMargin,
       payment_method: "",
       payment_status: PaymentStatus.PENDING,
       shipping_status: ShippingStatus.PENDING,

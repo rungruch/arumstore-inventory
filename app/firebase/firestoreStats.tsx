@@ -2166,3 +2166,850 @@ export async function getCachedPurchasePeriodComparison(
     return await getPurchasePeriodComparison(startDate, endDate);
   }
 }
+
+/**
+ * Get daily profit summary from sell transactions
+ * @param {Date} date - The date to calculate profit for
+ * @returns {Promise<{totalProfit: number, totalRevenue: number, totalCost: number, profitMargin: number, transactionCount: number}>}
+ */
+export async function getDailyProfitSummary(date: Date = new Date()): Promise<{
+  totalProfit: number;
+  totalRevenue: number;
+  totalCost: number;
+  profitMargin: number;
+  transactionCount: number;
+}> {
+  const startOfDay = new Date(date);
+  startOfDay.setHours(0, 0, 0, 0);
+  
+  const endOfDay = new Date(date);
+  endOfDay.setHours(23, 59, 59, 999);
+
+  try {
+    const q = query(
+      collection(db, "transactions"),
+      where("transaction_type", "==", TransactionType.SELL),
+      where("status", "not-in", [OrderStatus.CANCELLED, OrderStatus.PENDING]),
+      where("created_date", ">=", startOfDay),
+      where("created_date", "<=", endOfDay)
+    );
+
+    const snapshot = await getDocs(q);
+    
+    let totalProfit = 0;
+    let totalRevenue = 0;
+    let totalCost = 0;
+    let transactionCount = 0;
+    
+    snapshot.forEach(doc => {
+      const data = doc.data();
+      transactionCount++;
+      
+      // Use stored profit if available
+      if (data.total_profit !== undefined && data.total_profit !== null) {
+        totalProfit += data.total_profit || 0;
+        totalRevenue += data.total_amount || 0;
+        totalCost += data.total_cost || 0;
+      } else {
+        // Fallback: calculate profit from items if profit not stored
+        const revenue = data.total_amount || 0;
+        let cost = 0;
+        
+        if (data.items && Array.isArray(data.items)) {
+          cost = data.items.reduce((sum: number, item: any) => {
+            const itemCost = (item.buy_price || 0) * (item.quantity || 0);
+            return sum + itemCost;
+          }, 0);
+        }
+        
+        const profit = revenue - cost - (data.shipping_cost || 0);
+        
+        totalProfit += profit;
+        totalRevenue += revenue;
+        totalCost += cost;
+      }
+    });
+
+    const profitMargin = totalRevenue > 0 ? (totalProfit / totalRevenue) * 100 : 0;
+
+    return {
+      totalProfit,
+      totalRevenue,
+      totalCost,
+      profitMargin,
+      transactionCount
+    };
+  } catch (error) {
+    console.error("Error getting daily profit summary:", error);
+    return {
+      totalProfit: 0,
+      totalRevenue: 0,
+      totalCost: 0,
+      profitMargin: 0,
+      transactionCount: 0
+    };
+  }
+}
+
+/**
+ * Get daily profit summary (including all statuses) from sell transactions
+ * @param {Date} date - The date to calculate profit for
+ * @returns {Promise<{totalProfit: number, totalRevenue: number, totalCost: number, profitMargin: number, transactionCount: number}>}
+ */
+export async function getDailyProfitSummaryAll(date: Date = new Date()): Promise<{
+  totalProfit: number;
+  totalRevenue: number;
+  totalCost: number;
+  profitMargin: number;
+  transactionCount: number;
+}> {
+  const startOfDay = new Date(date);
+  startOfDay.setHours(0, 0, 0, 0);
+  
+  const endOfDay = new Date(date);
+  endOfDay.setHours(23, 59, 59, 999);
+
+  try {
+    const q = query(
+      collection(db, "transactions"),
+      where("transaction_type", "==", TransactionType.SELL),
+      where("status", "not-in", [OrderStatus.CANCELLED]),
+      where("created_date", ">=", startOfDay),
+      where("created_date", "<=", endOfDay)
+    );
+
+    const snapshot = await getDocs(q);
+    
+    let totalProfit = 0;
+    let totalRevenue = 0;
+    let totalCost = 0;
+    let transactionCount = 0;
+    
+    snapshot.forEach(doc => {
+      const data = doc.data();
+      transactionCount++;
+      
+      if (data.total_profit !== undefined && data.total_profit !== null) {
+        totalProfit += data.total_profit || 0;
+        totalRevenue += data.total_amount || 0;
+        totalCost += data.total_cost || 0;
+      } else {
+        const revenue = data.total_amount || 0;
+        let cost = 0;
+        
+        if (data.items && Array.isArray(data.items)) {
+          cost = data.items.reduce((sum: number, item: any) => {
+            const itemCost = (item.buy_price || 0) * (item.quantity || 0);
+            return sum + itemCost;
+          }, 0);
+        }
+        
+        const profit = revenue - cost - (data.shipping_cost || 0);
+        
+        totalProfit += profit;
+        totalRevenue += revenue;
+        totalCost += cost;
+      }
+    });
+
+    const profitMargin = totalRevenue > 0 ? (totalProfit / totalRevenue) * 100 : 0;
+
+    return {
+      totalProfit,
+      totalRevenue,
+      totalCost,
+      profitMargin,
+      transactionCount
+    };
+  } catch (error) {
+    console.error("Error getting daily profit summary:", error);
+    return {
+      totalProfit: 0,
+      totalRevenue: 0,
+      totalCost: 0,
+      profitMargin: 0,
+      transactionCount: 0
+    };
+  }
+}
+
+/**
+ * Get monthly profit summary by date
+ * @param {Date} date - Any date within the month to calculate
+ * @returns {Promise<{totalProfit: number, totalRevenue: number, totalCost: number, profitMargin: number, transactionCount: number}>}
+ */
+export async function getMonthlyProfitByDate(date: Date): Promise<{
+  totalProfit: number;
+  totalRevenue: number;
+  totalCost: number;
+  profitMargin: number;
+  transactionCount: number;
+}> {
+  const startOfMonth = new Date(date.getFullYear(), date.getMonth(), 1, 0, 0, 0, 0);
+  const endOfMonth = new Date(date.getFullYear(), date.getMonth() + 1, 0, 23, 59, 59, 999);
+
+  try {
+    const q = query(
+      collection(db, "transactions"),
+      where("transaction_type", "==", TransactionType.SELL),
+      where("status", "not-in", [OrderStatus.CANCELLED, OrderStatus.PENDING]),
+      where("created_date", ">=", startOfMonth),
+      where("created_date", "<=", endOfMonth)
+    );
+
+    const snapshot = await getDocs(q);
+    
+    let totalProfit = 0;
+    let totalRevenue = 0;
+    let totalCost = 0;
+    let transactionCount = 0;
+    
+    snapshot.forEach(doc => {
+      const data = doc.data();
+      transactionCount++;
+      
+      if (data.total_profit !== undefined && data.total_profit !== null) {
+        totalProfit += data.total_profit || 0;
+        totalRevenue += data.total_amount || 0;
+        totalCost += data.total_cost || 0;
+      } else {
+        const revenue = data.total_amount || 0;
+        let cost = 0;
+        
+        if (data.items && Array.isArray(data.items)) {
+          cost = data.items.reduce((sum: number, item: any) => {
+            const itemCost = (item.buy_price || 0) * (item.quantity || 0);
+            return sum + itemCost;
+          }, 0);
+        }
+        
+        const profit = revenue - cost - (data.shipping_cost || 0);
+        
+        totalProfit += profit;
+        totalRevenue += revenue;
+        totalCost += cost;
+      }
+    });
+
+    const profitMargin = totalRevenue > 0 ? (totalProfit / totalRevenue) * 100 : 0;
+
+    return {
+      totalProfit,
+      totalRevenue,
+      totalCost,
+      profitMargin,
+      transactionCount
+    };
+  } catch (error) {
+    console.error("Error getting monthly profit:", error);
+    return {
+      totalProfit: 0,
+      totalRevenue: 0,
+      totalCost: 0,
+      profitMargin: 0,
+      transactionCount: 0
+    };
+  }
+}
+
+/**
+ * Get yearly profit total
+ * @param {number} year - The year to calculate profit for
+ * @returns {Promise<{totalProfit: number, totalRevenue: number, totalCost: number, profitMargin: number, transactionCount: number}>}
+ */
+export async function getYearlyProfit(year: number): Promise<{
+  totalProfit: number;
+  totalRevenue: number;
+  totalCost: number;
+  profitMargin: number;
+  transactionCount: number;
+}> {
+  const startOfYear = new Date(year, 0, 1, 0, 0, 0, 0);
+  const endOfYear = new Date(year, 11, 31, 23, 59, 59, 999);
+
+  try {
+    const q = query(
+      collection(db, "transactions"),
+      where("transaction_type", "==", TransactionType.SELL),
+      where("status", "not-in", [OrderStatus.CANCELLED, OrderStatus.PENDING]),
+      where("created_date", ">=", startOfYear),
+      where("created_date", "<=", endOfYear)
+    );
+
+    const snapshot = await getDocs(q);
+    
+    let totalProfit = 0;
+    let totalRevenue = 0;
+    let totalCost = 0;
+    let transactionCount = 0;
+    
+    snapshot.forEach(doc => {
+      const data = doc.data();
+      transactionCount++;
+      
+      if (data.total_profit !== undefined && data.total_profit !== null) {
+        totalProfit += data.total_profit || 0;
+        totalRevenue += data.total_amount || 0;
+        totalCost += data.total_cost || 0;
+      } else {
+        const revenue = data.total_amount || 0;
+        let cost = 0;
+        
+        if (data.items && Array.isArray(data.items)) {
+          cost = data.items.reduce((sum: number, item: any) => {
+            const itemCost = (item.buy_price || 0) * (item.quantity || 0);
+            return sum + itemCost;
+          }, 0);
+        }
+        
+        const profit = revenue - cost - (data.shipping_cost || 0);
+        
+        totalProfit += profit;
+        totalRevenue += revenue;
+        totalCost += cost;
+      }
+    });
+
+    const profitMargin = totalRevenue > 0 ? (totalProfit / totalRevenue) * 100 : 0;
+
+    return {
+      totalProfit,
+      totalRevenue,
+      totalCost,
+      profitMargin,
+      transactionCount
+    };
+  } catch (error) {
+    console.error("Error getting yearly profit:", error);
+    return {
+      totalProfit: 0,
+      totalRevenue: 0,
+      totalCost: 0,
+      profitMargin: 0,
+      transactionCount: 0
+    };
+  }
+}
+
+/**
+ * Get cached monthly profit summary by date
+ * @param {Date} date - The date to get monthly profit data for
+ * @returns {Promise<{totalProfit: number, totalRevenue: number, totalCost: number, profitMargin: number, transactionCount: number}>}
+ */
+export async function getCachedMonthlyProfitByDate(date: Date): Promise<{
+  totalProfit: number;
+  totalRevenue: number;
+  totalCost: number;
+  profitMargin: number;
+  transactionCount: number;
+}> {
+  // Format date string (YYYY-MM)
+  const dateString = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+  
+  try {
+    // Check if the data is already cached
+    const docRef = doc(db, "profit_monthly_summary", dateString);
+    const docSnap = await getDoc(docRef);
+    
+    // If the document exists and is less than 1 hour old, return it
+    if (docSnap.exists()) {
+      const data = docSnap.data();
+      
+      // Check if the data is less than 1 hour old
+      const createdDate = data.created_date.toDate();
+      const oneHourAgo = new Date();
+      oneHourAgo.setHours(oneHourAgo.getHours() - 1);
+      
+      if (createdDate > oneHourAgo) {
+        return {
+          totalProfit: data.totalProfit || 0,
+          totalRevenue: data.totalRevenue || 0,
+          totalCost: data.totalCost || 0,
+          profitMargin: data.profitMargin || 0,
+          transactionCount: data.transactionCount || 0
+        };
+      }
+      
+      // If data is older than 1 hour, recalculate
+      const refreshedData = await getMonthlyProfitByDate(date);
+      
+      // Update the cache
+      await setDoc(docRef, {
+        ...refreshedData,
+        created_date: Timestamp.fromDate(new Date()),
+        str_date: dateString
+      });
+      
+      return refreshedData;
+    }
+    
+    // If the document doesn't exist, calculate it and cache it
+    const monthlyProfit = await getMonthlyProfitByDate(date);
+    
+    // Add the data to the cache
+    await setDoc(docRef, {
+      ...monthlyProfit,
+      created_date: Timestamp.fromDate(new Date()),
+      str_date: dateString
+    });
+    
+    return monthlyProfit;
+  } catch (error) {
+    console.error("Error getting cached monthly profit data:", error);
+    return await getMonthlyProfitByDate(date);
+  }
+}
+
+/**
+ * Get cached yearly profit summary
+ * @param {number} year - The year to calculate profit for
+ * @returns {Promise<{totalProfit: number, totalRevenue: number, totalCost: number, profitMargin: number, transactionCount: number}>}
+ */
+export async function getCachedYearlyProfit(year: number): Promise<{
+  totalProfit: number;
+  totalRevenue: number;
+  totalCost: number;
+  profitMargin: number;
+  transactionCount: number;
+}> {
+  // Format year string
+  const yearString = `${year}`;
+  
+  try {
+    // Check if the data is already cached
+    const docRef = doc(db, "profit_yearly_summary", yearString);
+    const docSnap = await getDoc(docRef);
+    
+    // If the document exists and is less than 1 hour old, return it
+    if (docSnap.exists()) {
+      const data = docSnap.data();
+      
+      // Check if the data is less than 1 hour old
+      const createdDate = data.created_date.toDate();
+      const oneHourAgo = new Date();
+      oneHourAgo.setHours(oneHourAgo.getHours() - 1);
+      
+      if (createdDate > oneHourAgo) {
+        return {
+          totalProfit: data.totalProfit || 0,
+          totalRevenue: data.totalRevenue || 0,
+          totalCost: data.totalCost || 0,
+          profitMargin: data.profitMargin || 0,
+          transactionCount: data.transactionCount || 0
+        };
+      }
+      
+      // If data is older than 1 hour, recalculate
+      const refreshedData = await getYearlyProfit(year);
+      
+      // Update the cache
+      await setDoc(docRef, {
+        ...refreshedData,
+        created_date: Timestamp.fromDate(new Date()),
+        year: year
+      });
+      
+      return refreshedData;
+    }
+    
+    // If the document doesn't exist, calculate it and cache it
+    const yearlyProfit = await getYearlyProfit(year);
+    
+    // Add the data to the cache
+    await setDoc(docRef, {
+      ...yearlyProfit,
+      created_date: Timestamp.fromDate(new Date()),
+      year: year
+    });
+    
+    return yearlyProfit;
+  } catch (error) {
+    console.error("Error getting cached yearly profit data:", error);
+    return await getYearlyProfit(year);
+  }
+}
+
+/**
+ * Get cached daily profit summary (confirmed orders only)
+ * @param {Date} date - The date to calculate profit for
+ * @returns {Promise<{totalProfit: number, totalRevenue: number, totalCost: number, profitMargin: number, transactionCount: number}>}
+ */
+export async function getCachedDailyProfitSummary(date: Date = new Date()): Promise<{
+  totalProfit: number;
+  totalRevenue: number;
+  totalCost: number;
+  profitMargin: number;
+  transactionCount: number;
+}> {
+  // Format date string (YYYY-MM-DD)
+  const dateString = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  
+  try {
+    // Check if the data is already cached
+    const docRef = doc(db, "profit_daily_summary", dateString);
+    const docSnap = await getDoc(docRef);
+    
+    // If the document exists and is less than 10 minutes old, return it (shorter cache for daily data)
+    if (docSnap.exists()) {
+      const data = docSnap.data();
+      
+      // Check if the data is less than 10 minutes old
+      const createdDate = data.created_date.toDate();
+      const tenMinutesAgo = new Date();
+      tenMinutesAgo.setMinutes(tenMinutesAgo.getMinutes() - 10);
+      
+      if (createdDate > tenMinutesAgo) {
+        return {
+          totalProfit: data.totalProfit || 0,
+          totalRevenue: data.totalRevenue || 0,
+          totalCost: data.totalCost || 0,
+          profitMargin: data.profitMargin || 0,
+          transactionCount: data.transactionCount || 0
+        };
+      }
+      
+      // If data is older than 10 minutes, recalculate
+      const refreshedData = await getDailyProfitSummary(date);
+      
+      // Update the cache
+      await setDoc(docRef, {
+        ...refreshedData,
+        created_date: Timestamp.fromDate(new Date()),
+        str_date: dateString
+      });
+      
+      return refreshedData;
+    }
+    
+    // If the document doesn't exist, calculate it and cache it
+    const dailyProfit = await getDailyProfitSummary(date);
+    
+    // Add the data to the cache
+    await setDoc(docRef, {
+      ...dailyProfit,
+      created_date: Timestamp.fromDate(new Date()),
+      str_date: dateString
+    });
+    
+    return dailyProfit;
+  } catch (error) {
+    console.error("Error getting cached daily profit data:", error);
+    return await getDailyProfitSummary(date);
+  }
+}
+
+/**
+ * Get cached daily profit summary (all orders excluding cancelled and pending)
+ * @param {Date} date - The date to calculate profit for
+ * @returns {Promise<{totalProfit: number, totalRevenue: number, totalCost: number, profitMargin: number, transactionCount: number}>}
+ */
+export async function getCachedDailyProfitSummaryAll(date: Date = new Date()): Promise<{
+  totalProfit: number;
+  totalRevenue: number;
+  totalCost: number;
+  profitMargin: number;
+  transactionCount: number;
+}> {
+  // Format date string (YYYY-MM-DD)
+  const dateString = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}-all`;
+  
+  try {
+    // Check if the data is already cached
+    const docRef = doc(db, "profit_daily_summary_all", dateString);
+    const docSnap = await getDoc(docRef);
+    
+    // If the document exists and is less than 10 minutes old, return it (shorter cache for daily data)
+    if (docSnap.exists()) {
+      const data = docSnap.data();
+      
+      // Check if the data is less than 10 minutes old
+      const createdDate = data.created_date.toDate();
+      const tenMinutesAgo = new Date();
+      tenMinutesAgo.setMinutes(tenMinutesAgo.getMinutes() - 10);
+      
+      if (createdDate > tenMinutesAgo) {
+        return {
+          totalProfit: data.totalProfit || 0,
+          totalRevenue: data.totalRevenue || 0,
+          totalCost: data.totalCost || 0,
+          profitMargin: data.profitMargin || 0,
+          transactionCount: data.transactionCount || 0
+        };
+      }
+      
+      // If data is older than 10 minutes, recalculate
+      const refreshedData = await getDailyProfitSummaryAll(date);
+      
+      // Update the cache
+      await setDoc(docRef, {
+        ...refreshedData,
+        created_date: Timestamp.fromDate(new Date()),
+        str_date: dateString
+      });
+      
+      return refreshedData;
+    }
+    
+    // If the document doesn't exist, calculate it and cache it
+    const dailyProfit = await getDailyProfitSummaryAll(date);
+    
+    // Add the data to the cache
+    await setDoc(docRef, {
+      ...dailyProfit,
+      created_date: Timestamp.fromDate(new Date()),
+      str_date: dateString
+    });
+    
+    return dailyProfit;
+  } catch (error) {
+    console.error("Error getting cached daily profit data (all):", error);
+    return await getDailyProfitSummaryAll(date);
+  }
+}
+
+/**
+ * Get cached monthly income by date
+ * @param {Date} date - The date to get monthly income data for
+ * @param {boolean} excludeCancelled - Whether to exclude cancelled orders
+ * @param {boolean} excludePending - Whether to exclude pending orders
+ * @returns {Promise<MonthlyIncome>}
+ */
+export async function getCachedMonthlyIncomeByDate(
+  date: Date,
+  excludeCancelled: boolean = true,
+  excludePending: boolean = false
+): Promise<MonthlyIncome> {
+  // Format date string (YYYY-MM)
+  const dateString = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+  const cacheKey = `${dateString}_${excludeCancelled}_${excludePending}`;
+  
+  try {
+    // Check if the data is already cached
+    const docRef = doc(db, "monthly_income_cache", cacheKey);
+    const docSnap = await getDoc(docRef);
+    
+    // If the document exists and is less than 1 hour old, return it
+    if (docSnap.exists()) {
+      const data = docSnap.data();
+      
+      // Check if the data is less than 1 hour old
+      const createdDate = data.created_date.toDate();
+      const oneHourAgo = new Date();
+      oneHourAgo.setHours(oneHourAgo.getHours() - 1);
+      
+      if (createdDate > oneHourAgo) {
+        return data as MonthlyIncome;
+      }
+      
+      // If data is older than 1 hour, recalculate
+      const refreshedData = await getMonthlyIncomeByDate(date, excludeCancelled, excludePending);
+      
+      // Update the cache
+      await setDoc(docRef, refreshedData);
+      
+      return refreshedData;
+    }
+    
+    // If the document doesn't exist, calculate it and cache it
+    const monthlyIncome = await getMonthlyIncomeByDate(date, excludeCancelled, excludePending);
+    
+    // Add the data to the cache
+    await setDoc(docRef, monthlyIncome);
+    
+    return monthlyIncome;
+  } catch (error) {
+    console.error("Error getting cached monthly income data:", error);
+    return await getMonthlyIncomeByDate(date, excludeCancelled, excludePending);
+  }
+}
+
+/**
+ * Get cached yearly sales total
+ * @param {number} year - The year to calculate sales for
+ * @param {boolean} excludeCancelled - Whether to exclude cancelled orders
+ * @returns {Promise<number>}
+ */
+export async function getCachedYearlySales(
+  year: number = new Date().getFullYear(),
+  excludeCancelled: boolean = true
+): Promise<number> {
+  const cacheKey = `${year}_${excludeCancelled}`;
+  
+  try {
+    // Check if the data is already cached
+    const docRef = doc(db, "yearly_sales_cache", cacheKey);
+    const docSnap = await getDoc(docRef);
+    
+    // If the document exists and is less than 1 hour old, return it
+    if (docSnap.exists()) {
+      const data = docSnap.data();
+      
+      // Check if the data is less than 1 hour old
+      const createdDate = data.created_date.toDate();
+      const oneHourAgo = new Date();
+      oneHourAgo.setHours(oneHourAgo.getHours() - 1);
+      
+      if (createdDate > oneHourAgo) {
+        return data.totalSales || 0;
+      }
+      
+      // If data is older than 1 hour, recalculate
+      const refreshedSales = await getYearlySales(year, excludeCancelled);
+      
+      // Update the cache
+      await setDoc(docRef, {
+        totalSales: refreshedSales,
+        year: year,
+        created_date: Timestamp.fromDate(new Date())
+      });
+      
+      return refreshedSales;
+    }
+    
+    // If the document doesn't exist, calculate it and cache it
+    const yearlySales = await getYearlySales(year, excludeCancelled);
+    
+    // Add the data to the cache
+    await setDoc(docRef, {
+      totalSales: yearlySales,
+      year: year,
+      created_date: Timestamp.fromDate(new Date())
+    });
+    
+    return yearlySales;
+  } catch (error) {
+    console.error("Error getting cached yearly sales:", error);
+    return await getYearlySales(year, excludeCancelled);
+  }
+}
+
+/**
+ * Get cached top selling products
+ * @param {Date} date - The month to get top products for
+ * @param {number} limit - Number of top products to return
+ * @param {boolean} excludeCancelled - Whether to exclude cancelled orders
+ * @param {boolean} excludePending - Whether to exclude pending orders
+ * @returns {Promise<Array<{sku: string, name: string, totalIncome: number, quantity: number}>>}
+ */
+export async function getCachedTopSellingProducts(
+  date: Date = new Date(),
+  limit: number = 5,
+  excludeCancelled: boolean = true,
+  excludePending: boolean = false
+): Promise<Array<{ sku: string; name: string; totalIncome: number; quantity: number; }>> {
+  // Format date string (YYYY-MM)
+  const dateString = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+  const cacheKey = `${dateString}_${limit}_${excludeCancelled}_${excludePending}`;
+  
+  try {
+    // Check if the data is already cached
+    const docRef = doc(db, "top_selling_products_cache", cacheKey);
+    const docSnap = await getDoc(docRef);
+    
+    // If the document exists and is less than 1 hour old, return it
+    if (docSnap.exists()) {
+      const data = docSnap.data();
+      
+      // Check if the data is less than 1 hour old
+      const createdDate = data.created_date.toDate();
+      const oneHourAgo = new Date();
+      oneHourAgo.setHours(oneHourAgo.getHours() - 1);
+      
+      if (createdDate > oneHourAgo) {
+        return data.products || [];
+      }
+      
+      // If data is older than 1 hour, recalculate
+      const refreshedProducts = await getTopSellingProducts(date, limit, excludeCancelled, excludePending);
+      
+      // Update the cache
+      await setDoc(docRef, {
+        products: refreshedProducts,
+        created_date: Timestamp.fromDate(new Date()),
+        str_date: dateString,
+        limit: limit
+      });
+      
+      return refreshedProducts;
+    }
+    
+    // If the document doesn't exist, calculate it and cache it
+    const topProducts = await getTopSellingProducts(date, limit, excludeCancelled, excludePending);
+    
+    // Add the data to the cache
+    await setDoc(docRef, {
+      products: topProducts,
+      created_date: Timestamp.fromDate(new Date()),
+      str_date: dateString,
+      limit: limit
+    });
+    
+    return topProducts;
+  } catch (error) {
+    console.error("Error getting cached top selling products:", error);
+    return await getTopSellingProducts(date, limit, excludeCancelled, excludePending);
+  }
+}
+
+/**
+ * Get cached period monthly income summary
+ * @param {number} numberOfMonths - Number of months to include
+ * @param {boolean} excludeCancelled - Whether to exclude cancelled orders
+ * @param {boolean} excludePending - Whether to exclude pending orders
+ * @returns {Promise<Array<{month: string, year: number, totalIncome: number}>>}
+ */
+export async function getCachedPeriodMonthlyIncomeSummary(
+  numberOfMonths: number = 6,
+  excludeCancelled: boolean = true,
+  excludePending: boolean = false
+): Promise<Array<{ month: string; year: number; totalIncome: number; }>> {
+  const cacheKey = `${numberOfMonths}_${excludeCancelled}_${excludePending}`;
+  
+  try {
+    // Check if the data is already cached
+    const docRef = doc(db, "period_monthly_income_cache", cacheKey);
+    const docSnap = await getDoc(docRef);
+    
+    // If the document exists and is less than 30 minutes old, return it
+    if (docSnap.exists()) {
+      const data = docSnap.data();
+      
+      // Check if the data is less than 30 minutes old (shorter for period data)
+      const createdDate = data.created_date.toDate();
+      const thirtyMinutesAgo = new Date();
+      thirtyMinutesAgo.setMinutes(thirtyMinutesAgo.getMinutes() - 30);
+      
+      if (createdDate > thirtyMinutesAgo) {
+        return data.summary || [];
+      }
+      
+      // If data is older than 30 minutes, recalculate
+      const refreshedSummary = await getPeriodMonthlyIncomeSummary(numberOfMonths, excludeCancelled, excludePending);
+      
+      // Update the cache
+      await setDoc(docRef, {
+        summary: refreshedSummary,
+        created_date: Timestamp.fromDate(new Date()),
+        numberOfMonths: numberOfMonths
+      });
+      
+      return refreshedSummary;
+    }
+    
+    // If the document doesn't exist, calculate it and cache it
+    const periodSummary = await getPeriodMonthlyIncomeSummary(numberOfMonths, excludeCancelled, excludePending);
+    
+    // Add the data to the cache
+    await setDoc(docRef, {
+      summary: periodSummary,
+      created_date: Timestamp.fromDate(new Date()),
+      numberOfMonths: numberOfMonths
+    });
+    
+    return periodSummary;
+  } catch (error) {
+    console.error("Error getting cached period monthly income summary:", error);
+    return await getPeriodMonthlyIncomeSummary(numberOfMonths, excludeCancelled, excludePending);
+  }
+}
+
