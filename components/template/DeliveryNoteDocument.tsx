@@ -294,12 +294,12 @@ const TaxInvoiceDocument = ({ data }: { data: any }) => {
 
         <View style={styles.infoRow}>
             <Text style={[styles.infoLabel, { width: '6%' }]}>ชื่อผู้ซื้อ:</Text>
-            <Text style={[styles.infoValue, { width: '35%', lineHeight: 1.3 }]}>{handleLongText(data.customerInfo.name, 25)}</Text>
+            <Text style={[styles.infoValue, { width: '35%' }]}>{data.customerInfo.name}</Text>
         </View>
 
         <View style={styles.infoRow}>
           <Text style={[styles.infoLabel, { width: '4%' }]}>ที่อยู่:</Text>
-          <Text style={[styles.infoValue, { width: '90%', lineHeight: 1.3 }]}>{handleLongText(data.customerInfo.address, 60)}</Text>
+          <Text style={[styles.infoValue, { width: '90%' }]}>{data.customerInfo.address}</Text>
         </View>
 
         <View style={styles.infoRow}>

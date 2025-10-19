@@ -164,8 +164,8 @@ const ReceiptDocument = ({ data }: { data: ReceiptData }) => (
       {/* Header */}
       <View style={styles.header}>
         <View>
-          <Text style={{ lineHeight: 1.3 }}>{handleLongText(data.storeInfo.name, 30)}</Text>
-          <Text style={[styles.storeInfo, { lineHeight: 1.3 }]}>โทรศัพท์: {data.storeInfo.phone}, อีเมล: {data.storeInfo.email}</Text>
+          <Text>{data.storeInfo.name}</Text>
+          <Text style={styles.storeInfo}>โทรศัพท์: {data.storeInfo.phone}, อีเมล: {data.storeInfo.email}</Text>
         </View>
         <View>
           <Text style={styles.title}>ใบเสร็จรับเงิน</Text>
@@ -179,8 +179,8 @@ const ReceiptDocument = ({ data }: { data: ReceiptData }) => (
       <View style={{ flexDirection: 'row', marginBottom: 20 }}>
         <View style={{ width: '50%' }}>
           <Text style={{ fontSize: 10 }}>ลูกค้า:</Text>
-          <Text style={{ fontSize: 10, lineHeight: 1.3 }}>{handleLongText(data.customerInfo.name, 25)}</Text>
-          <Text style={{ fontSize: 10, lineHeight: 1.3 }}>{handleLongText(data.customerInfo.address, 40)}</Text>
+          <Text style={{ fontSize: 10 }}>{data.customerInfo.name}</Text>
+          <Text style={{ fontSize: 10 }}>{data.customerInfo.address}</Text>
           <Text style={{ fontSize: 10 }}>โทรศัพท์: {data.customerInfo.phone}</Text>
           <Text style={{ fontSize: 10 }}>อีเมล: {data.customerInfo.email}</Text>
         </View>
