@@ -1255,10 +1255,10 @@ async function handleShippingOrderStockUpdate(
     const productDoc = productSnapshot;
     const productData = productSnapshot.data();
 
-    // Validate stock availability
+    // Check stock availability (warning only, allows negative stock)
     const currentStock = productData.stocks?.[item.warehouse_id] || 0;
     if (currentStock < item.quantity) {
-      throw new Error(`สินค้าไม่เพียงพอสำหรับรายการ ${item.name || item.sku} (คลัง: ${item.warehouse_id}, ต้องการ: ${item.quantity})`);
+      console.warn(`Warning: Stock will go negative for ${item.name || item.sku} (คลัง: ${item.warehouse_id}, Stock: ${currentStock}, Required: ${item.quantity}, Will become: ${currentStock - item.quantity})`);
     }
     
     // Store document reference and data for the second pass
