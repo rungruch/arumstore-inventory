@@ -79,7 +79,7 @@ const DashboardPage = () => {
         })).reverse());
         
         const lowStocks = await getCachedLowStocksProducts();
-        setLowStocks(lowStocks);
+        setLowStocks(lowStocks.sort((a, b) => b.stock - a.stock));
         
         // Fetch summary for this month
         const monthly = await getMonthlyIncomeByDate(now);
