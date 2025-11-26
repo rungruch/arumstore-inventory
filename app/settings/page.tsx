@@ -5,6 +5,7 @@ import ProtectedRoute from "@/components/ProtectedRoute";
 import AddContactGroup from "@/components/AddContactGroup";
 import AddShippingMethod from "@/components/AddShippingMethod";
 import AddSalesMethod from "@/components/AddSalesMethod";
+import ApiKeyManagement from "@/components/ApiKeyManagement";
 import { getCompanyDetails, updateCompanyDetails } from "@/app/firebase/firestore";
 import { storage } from "@/app/firebase/clientApp";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
@@ -16,6 +17,7 @@ import { useAuth } from '@/app/contexts/AuthContext';
 
 const menu = [
   { key: "company", label: "บริษัท / ร้านค้า" },
+  { key: "api-keys", label: "API Keys" },
   { key: "shipping", label: "ตั้งค่าช่องทางจัดส่ง" },
   { key: "sales", label: "ตั้งค่าช่องทางการขาย" },
   { key: "contact-group", label: "ตั้งค่ากลุ่มผู้ติดต่อ" },
@@ -504,6 +506,18 @@ export default function SettingsPage() {
                   </div>
                 </div>
                 )}
+              </div>
+            )}
+            
+            {selected === "api-keys" && (
+              <div className="space-y-6">
+                <div className="border-b border-gray-200 dark:border-zinc-600 pb-4">
+                  <h2 className="text-xl font-semibold text-gray-800 dark:text-gray-200 mb-2">API Keys</h2>
+                  <p className="text-gray-600 dark:text-gray-400 text-sm">จัดการ API keys สำหรับการเข้าถึง API endpoints</p>
+                </div>
+                <div className="bg-gray-50 dark:bg-zinc-900 rounded-xl p-6 border border-gray-200 dark:border-zinc-600">
+                  <ApiKeyManagement />
+                </div>
               </div>
             )}
             

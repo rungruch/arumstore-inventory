@@ -2727,3 +2727,152 @@ export async function getCustomerTransactionSummary(clientId: string) {
     };
   }
 }
+
+// ============================================
+// API KEY MANAGEMENT FUNCTIONS
+// ============================================
+
+export interface ApiKey {
+  id: string;
+  key: string;
+  name: string;
+  userId: string;
+  userEmail: string;
+  createdAt: Timestamp;
+  lastUsedAt?: Timestamp;
+  isActive: boolean;
+}
+
+/**
+ * Generate a secure random API key
+ * Uses Web Crypto API which is available in both browser and Node.js
+ */
+function generateApiKey(): string {
+  // Generate 32 random bytes
+  const array = new Uint8Array(32);
+  crypto.getRandomValues(array);
+  
+  // Convert to hex string
+  const hexString = Array.from(array)
+    .map(b => b.toString(16).padStart(2, '0'))
+    .join('');
+  
+  return 'ak_' + hexString;
+}
+
+/**
+ * Create a new API key for a user
+ */
+export async function createApiKey(
+  userId: string,
+  userEmail: string,
+  keyName: string
+): Promise<ApiKey> {
+  try {
+    const apiKey = generateApiKey();
+    const apiKeyRef = doc(collection(db, "api_keys"));
+    
+    const newApiKey: ApiKey = {
+      id: apiKeyRef.id,
+      key: apiKey,
+      name: keyName,
+      userId: userId,
+      userEmail: userEmail,
+      createdAt: Timestamp.now(),
+      isActive: true
+    };
+
+    await setDoc(apiKeyRef, newApiKey);
+    
+    return newApiKey;
+  } catch (error) {
+    console.error("Error creating API key:", error);
+    throw error;
+  }
+}
+
+/**
+ * Get all API keys for a specific user
+ */
+export async function getUserApiKeys(userId: string): Promise<ApiKey[]> {
+  try {
+    const q = query(
+      collection(db, "api_keys"),
+      where("userId", "==", userId),
+      orderBy("createdAt", "desc")
+    );
+
+    const querySnapshot = await getDocs(q);
+    return querySnapshot.docs.map(doc => ({
+      id: doc.id,
+      ...doc.data()
+    } as ApiKey));
+  } catch (error) {
+    console.error("Error fetching user API keys:", error);
+    return [];
+  }
+}
+
+/**
+ * Validate an API key and return associated user info
+ */
+export async function validateApiKey(apiKey: string): Promise<ApiKey | null> {
+  try {
+    const q = query(
+      collection(db, "api_keys"),
+      where("key", "==", apiKey),
+      where("isActive", "==", true),
+      limit(1)
+    );
+
+    const querySnapshot = await getDocs(q);
+    
+    if (querySnapshot.empty) {
+      return null;
+    }
+
+    const apiKeyDoc = querySnapshot.docs[0];
+    const apiKeyData = {
+      id: apiKeyDoc.id,
+      ...apiKeyDoc.data()
+    } as ApiKey;
+
+    // Update last used timestamp
+    await updateDoc(doc(db, "api_keys", apiKeyDoc.id), {
+      lastUsedAt: Timestamp.now()
+    });
+
+    return apiKeyData;
+  } catch (error) {
+    console.error("Error validating API key:", error);
+    return null;
+  }
+}
+
+/**
+ * Revoke (deactivate) an API key
+ */
+export async function revokeApiKey(apiKeyId: string): Promise<boolean> {
+  try {
+    await updateDoc(doc(db, "api_keys", apiKeyId), {
+      isActive: false
+    });
+    return true;
+  } catch (error) {
+    console.error("Error revoking API key:", error);
+    return false;
+  }
+}
+
+/**
+ * Delete an API key permanently
+ */
+export async function deleteApiKey(apiKeyId: string): Promise<boolean> {
+  try {
+    await deleteDoc(doc(db, "api_keys", apiKeyId));
+    return true;
+  } catch (error) {
+    console.error("Error deleting API key:", error);
+    return false;
+  }
+}

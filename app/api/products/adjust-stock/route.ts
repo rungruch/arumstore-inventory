@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { generateRandomAdjustTransactionId, createAdjustStockTransaction } from '@/app/firebase/firestore';
+import { authenticateApiKey } from '@/app/api/middleware/auth';
 
 /**
  * POST /api/products/adjust-stock
  * 
  * Adjusts the stock quantity for a product in a specific warehouse
+ * Requires valid API key in Authorization header
  * 
  * Request Body:
  * {
@@ -20,6 +22,10 @@ import { generateRandomAdjustTransactionId, createAdjustStockTransaction } from 
  * @returns JSON response with transaction details
  */
 export async function POST(request: NextRequest) {
+  // Authenticate API key
+  const authError = await authenticateApiKey(request);
+  if (authError) return authError;
+
   try {
     // Parse request body
     const body = await request.json();
