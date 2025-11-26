@@ -2614,9 +2614,9 @@ export async function updateSellTransaction(transactionId: string, transactionDa
             
             // Check if we have enough stock
             const currentStock = updatedStocks[item.warehouse_id] || 0;
-            if (currentStock < item.quantity) {
-              throw new Error(`สินค้าไม่เพียงพอสำหรับรายการ ${item.sku} (คลัง: ${item.warehouse_id}, ต้องการ: ${item.quantity}, มีอยู่: ${currentStock})`);
-            }
+            //if (currentStock < item.quantity) {
+              //throw new Error(`สินค้าไม่เพียงพอสำหรับรายการ ${item.sku} (คลัง: ${item.warehouse_id}, ต้องการ: ${item.quantity}, มีอยู่: ${currentStock})`);
+            //}
             
             // Deduct the new quantity from actual stock
             updatedStocks[item.warehouse_id] = currentStock - item.quantity;
