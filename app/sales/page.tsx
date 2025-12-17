@@ -78,6 +78,15 @@ const filterTransactionsByStatus = (
   return filtered;
 };
 
+const updateCachedTransaction = (
+  transactions: any[],
+  transactionId: string,
+  updater: (tx: any) => any
+) => transactions.map(tx => (tx.transaction_id === transactionId ? updater(tx) : tx));
+
+const removeCachedTransaction = (transactions: any[], transactionId: string) =>
+  transactions.filter(tx => tx.transaction_id !== transactionId);
+
 export default function salesPage() {
   const [search, setSearch] = useState(""); // Search input state
   const [data, setDatas] = useState<any>([]); // Current categories
@@ -385,8 +394,16 @@ export default function salesPage() {
         message: "สถานะรายการขายถูกอัปเดตเรียบร้อย"
       });
 
-      // Optionally refresh the data or update locally
-      setTrigger(prev => !prev);
+      // Update cache locally to avoid refetch when cache is loaded
+      if (isCacheLoaded) {
+        setAllTransactionsCache(prev => updateCachedTransaction(prev, transactionId, tx => ({
+          ...tx,
+          status: newStatus
+        })));
+      } else {
+        // Fall back to server fetch path
+        setTrigger(prev => !prev);
+      }
     } catch (error) {
       console.error("Status update error:", error);
       setModalState({
@@ -418,8 +435,12 @@ export default function salesPage() {
         message: "ลบรายการขายเรียบร้อยแล้ว"
       });
 
-      // Refresh data
-      setTrigger(prev => !prev);
+      if (isCacheLoaded) {
+        setAllTransactionsCache(prev => removeCachedTransaction(prev, transactionId));
+      } else {
+        // Refresh data from server path
+        setTrigger(prev => !prev);
+      }
     } catch (error) {
       console.error("Delete transaction error:", error);
       setModalState({
