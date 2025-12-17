@@ -638,7 +638,7 @@ export default function ProductDetails() {
                     tickFormatter={(value) => `${value.toLocaleString()}฿`}
                   />
                   <Tooltip
-                    formatter={(value) => [`${value.toLocaleString()} บาท`, 'ยอดขาย']}
+                    formatter={(value) => [`${(value || 0).toLocaleString()} บาท`, 'ยอดขาย']}
                     contentStyle={{
                       backgroundColor: 'rgb(39 39 42)',
                       color: 'rgb(244 244 245)',

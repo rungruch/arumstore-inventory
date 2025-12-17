@@ -2,10 +2,6 @@ import type { NextConfig } from "next";
 import { securityHeaders, imageRemotePatterns } from "./config/security";
 
 const nextConfig: NextConfig = {
-  eslint: {
-    // Warning: This allows production builds with ESLint errors.
-    ignoreDuringBuilds: true,
-  },
   images: {
     remotePatterns: imageRemotePatterns,
   },
