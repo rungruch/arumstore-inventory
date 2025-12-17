@@ -29,13 +29,26 @@ export const auth = getAuth(firebaseApp);
 export const db = getFirestore(firebaseApp);
 export const storage = getStorage(firebaseApp);
 
+// TEMP: Hard-coded environment switch.
+// Set to "dev" to force debug-token App Check behavior locally,
+// or "prod" to force production behavior.
+// NOTE: this is intentionally a `let` to prevent TypeScript from
+// treating it as a compile-time constant and warning that comparisons
+// like `APP_ENV === "dev"` are always true/false.
+// TODO: remove this and rely on env vars before release.
+type AppEnv = "dev" | "prod";
+function getAppEnv(): AppEnv {
+  return "prod";
+}
+const APP_ENV: AppEnv = getAppEnv();
+
 if (typeof window !== "undefined") {
   // Firebase App Check
   // - In dev, use debug token mode (no reCAPTCHA challenge) to avoid browser tracking prevention issues.
   // - In prod, use reCAPTCHA v3 unless debug mode is explicitly enabled via env.
+  const isDev = APP_ENV === "dev";
   const forceDebug = process.env.NEXT_PUBLIC_FIREBASE_APPCHECK_DEBUG === "true";
-  const isDev = process.env.NODE_ENV === "development";
-  const enableDebug = forceDebug || isDev;
+  const enableDebug = isDev || forceDebug;
 
   if (enableDebug) {
     // If a specific token is provided, use it. Otherwise `true` makes the SDK generate one and print it.
