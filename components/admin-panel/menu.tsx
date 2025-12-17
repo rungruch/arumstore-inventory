@@ -68,7 +68,7 @@ export function Menu({ isOpen }: MenuProps) {
 
   return (
     <div className="relative h-[calc(100vh-120px)] overflow-hidden">
-      <div className="h-full overflow-y-scroll scrollbar-hidden">
+      <div className="h-full overflow-y-scroll [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
         <nav className="mt-8 h-full w-full">
           <ul className="flex flex-col items-start space-y-1 px-2">
           {menuList.map(({ groupLabel, menus }, index) => {

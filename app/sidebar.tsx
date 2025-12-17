@@ -88,7 +88,7 @@ const Sidebar: React.FC = () => {
   };
 
   return (
-    <div className="w-64 min-h-screen bg-gray-100 p-5 overflow-y-auto"> {/* Ensure sidebar covers full height and is scrollable */}
+    <div className="w-64 min-h-screen bg-gray-100 p-5 overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"> {/* Ensure sidebar covers full height and is scrollable */}
       <h1 className="text-xl font-bold mb-5">ARUM</h1>
       <ul>
         {menuItems.map((item) => (
