@@ -1535,7 +1535,7 @@ export default function salesPage() {
         </div>
       )}
 
-      <div className="container mx-auto p-5">
+      <div className="mx-auto p-5">
         {/* Header Section */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-4 gap-2">
           <div>

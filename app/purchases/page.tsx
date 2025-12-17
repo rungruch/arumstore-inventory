@@ -315,7 +315,7 @@ export default function PurchasePage() {
         message={modalState.message}
       />
 
-      <div className="container mx-auto p-3 sm:p-5 min-h-screen bg-gray-50 dark:bg-zinc-900">
+      <div className="mx-auto p-3 sm:p-5 min-h-screen bg-gray-50 dark:bg-zinc-900">
         {/* Header Section */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-4 gap-2">
           <div>

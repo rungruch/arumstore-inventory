@@ -257,7 +257,7 @@ export default function ProductDetails() {
               </NavigationLink>
             </div>
             <div className="flex justify-between items-center">
-              <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-200">รายละเอียดสินค้า: {product.name} ({product.sku})</h1>
+              <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-200 truncate max-w-[800px]">รายละเอียดสินค้า: {product.name} ({product.sku})</h1>
               <button className="text-blue-600 hover:text-blue-800 text-sm font-medium">
 
               </button>
@@ -402,11 +402,11 @@ export default function ProductDetails() {
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <div className="text-sm text-gray-500 dark:text-gray-400">รหัสสินค้า</div>
-                      <div className="font-medium text-gray-900 dark:text-gray-200">{product.sku || 'P0001-2'}</div>
+                      <div className="font-medium text-gray-900 dark:text-gray-200 truncate" title={product.sku}>{product.sku || 'P0001-2'}</div>
                     </div>
                     <div>
                       <div className="text-sm text-gray-500 dark:text-gray-400">ชื่อ</div>
-                      <div className="font-medium text-gray-900 dark:text-gray-200">{product.name || 'P0001-2'}</div>
+                      <div className="font-medium text-gray-900 dark:text-gray-200 truncate" title={product.name}>{product.name || 'P0001-2'}</div>
                     </div>
                   </div>
 
@@ -427,7 +427,7 @@ export default function ProductDetails() {
                     </div>
                     <div>
                       <div className="text-sm text-gray-500 dark:text-gray-400">คำอธิบายสินค้าเพิ่มเติม</div>
-                      <div className="font-medium text-gray-900 dark:text-gray-200">{product.description || 'ไม่มีข้อมูล'}</div>
+                      <div className="font-medium text-gray-900 dark:text-gray-200 truncate" title={product.description}>{product.description || 'ไม่มีข้อมูล'}</div>
                     </div>
                   </div>
                 </div>
@@ -496,8 +496,10 @@ export default function ProductDetails() {
                     <tbody className="bg-white divide-y divide-gray-200 dark:bg-zinc-800 dark:divide-zinc-700">
                       {Object.entries(product.stocks as Record<string, number>).map(([warehouse, amount], index) => (
                         <tr key={warehouse} className="hover:bg-gray-50 dark:hover:bg-zinc-700">
-                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-gray-200">
-                            {warehouse || `คลังสินค้าหลัก ${index + 1}`}
+                          <td className="px-6 py-4 text-sm font-medium text-gray-900 dark:text-gray-200">
+                            <div className="truncate max-w-[200px]" title={warehouse}>
+                              {warehouse || `คลังสินค้าหลัก ${index + 1}`}
+                            </div>
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 text-right dark:text-gray-200">
                             {amount || 0}
@@ -570,8 +572,10 @@ export default function ProductDetails() {
                               {OrderStatusDisplay[transaction.status as keyof typeof OrderStatusDisplay] || '-'}
                             </span>
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200">
-                            {transaction.transaction_id || '-'}
+                          <td className="px-6 py-4 text-sm text-gray-900 dark:text-gray-200">
+                            <div className="truncate max-w-[150px]" title={transaction.transaction_id}>
+                              {transaction.transaction_id || '-'}
+                            </div>
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 text-right dark:text-gray-200">
                               {transaction.transaction_type === TransactionType.BUY
@@ -580,11 +584,15 @@ export default function ProductDetails() {
                                 ? `-${skuDetails.quantity || 0}`
                                 : skuDetails.quantity || 0}
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 text-right dark:text-gray-200">
-                            {transaction.warehouse}
+                          <td className="px-6 py-4 text-sm text-gray-900 text-right dark:text-gray-200">
+                            <div className="truncate max-w-[120px] ml-auto" title={transaction.warehouse}>
+                              {transaction.warehouse}
+                            </div>
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 text-right dark:text-gray-200">
-                            {transaction.to_warehouse || '-'}
+                          <td className="px-6 py-4 text-sm text-gray-900 text-right dark:text-gray-200">
+                            <div className="truncate max-w-[120px] ml-auto" title={transaction.to_warehouse}>
+                              {transaction.to_warehouse || '-'}
+                            </div>
                           </td>
                         </tr>
                       );
