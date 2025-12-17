@@ -22,7 +22,7 @@ export const securityHeaders = [
       // Allow only trusted sources for scripts, styles, images, fonts, etc.
       "default-src 'self';",
       // Allow scripts from self, Google APIs, Firebase, and allow 'unsafe-eval' and 'unsafe-inline' for Next.js compatibility
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://apis.google.com https://www.gstatic.com https://www.googletagmanager.com https://www.google-analytics.com https://firebasestorage.googleapis.com https://*.firebaseio.com https://*.googleapis.com data: blob:;",
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://apis.google.com https://www.gstatic.com https://www.googletagmanager.com https://www.google-analytics.com https://firebasestorage.googleapis.com https://*.firebaseio.com https://*.googleapis.com https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/ data: blob:;",
       // Allow inline styles for UI libraries, Google Fonts
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;",
       // Allow images from self, Firebase, barcodeapi, data, blob
@@ -32,7 +32,7 @@ export const securityHeaders = [
       // Allow connections to self, Google APIs, Firebase, websockets, data, blob
       "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://firebasestorage.googleapis.com https://www.googleapis.com data: blob:;",
       // Allow frames for Google sign-in and Firebase Auth
-      "frame-src 'self' https://apis.google.com https://*.firebaseapp.com;",
+      "frame-src 'self' https://apis.google.com https://*.firebaseapp.com https://www.google.com/recaptcha/;",
       // Allow object, base-uri, form-action for self only
       "object-src 'none'; base-uri 'self'; form-action 'self';",
       // Allow workers and child-src for blob/data (PDF, WebAssembly)

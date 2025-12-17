@@ -32,10 +32,14 @@ export const storage = getStorage(firebaseApp);
 if (typeof window !== "undefined") {
   // IMPORTANT: Only set this for local development and debugging.
   // Remove or comment out for production builds.
-  // (window as any).FIREBASE_APPCHECK_DEBUG_TOKEN = true;
+  if (process.env.NODE_ENV === 'development') {
+    // Use a specific debug token if provided in env, otherwise true (generates new one)
+    (window as any).FIREBASE_APPCHECK_DEBUG_TOKEN = 
+      process.env.NEXT_PUBLIC_FIREBASE_APPCHECK_DEBUG_TOKEN || true;
+  }
 
-  // initializeAppCheck(firebaseApp, {
-  //   provider: new ReCaptchaV3Provider('6Lexs1QrAAAAAL70qusLE9u7jXRPm6B1fENLGDnF'),
-  //   isTokenAutoRefreshEnabled: true
-  // });
+  initializeAppCheck(firebaseApp, {
+    provider: new ReCaptchaV3Provider(process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY || '6Lexs1QrAAAAAL70qusLE9u7jXRPm6B1fENLGDnF'),
+    isTokenAutoRefreshEnabled: true
+  });
 }
