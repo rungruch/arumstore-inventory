@@ -1,6 +1,6 @@
 "use client";
 
-import { getTotalSellTransactionCount, getSellTransactionbyName, updateOrderTransactionStatus, getSellTransactionsByDate, deleteSellTransaction, updateShippingImageOnly } from "@/app/firebase/firestore";
+import { getTotalSellTransactionCount, getSellTransactionByTransactionId, updateOrderTransactionStatus, getSellTransactionsByDate, deleteSellTransaction, updateShippingImageOnly } from "@/app/firebase/firestore";
 import { getSellTransactionPaginatedSimple } from "@/app/firebase/firestorePagination";
 import { useState, useEffect, useRef } from "react";
 import FlexTable from "@/components/FlexTable";
@@ -8,7 +8,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import AddOrderPopup from "@/components/AddOrder";
 import Link from "next/link";
 import { NavigationLink } from "@/components/providers/navigation-link";
-import { OrderStatus, OrderStatusDisplay, STATUS_TRANSITIONS, OrderStatusFilter, PaymentStatus, PaymentStatusDisplay, PaymentStatusFilter, ShippingStatus, ShippingStatusDisplay, ShippingStatusFilter } from "@/app/firebase/enum"
+import { OrderStatus, OrderStatusDisplay, STATUS_TRANSITIONS, OrderStatusFilter, PaymentStatus, PaymentStatusDisplay, PaymentStatusFilter, ShippingStatusDisplay, ShippingStatusFilter } from "@/app/firebase/enum"
 import Modal from "@/components/modal";
 import { ModalTitle } from '@/components/enum';
 import ShippingDetailsForm from "@/components/AddShippingDetail";
@@ -20,7 +20,7 @@ import { useAuth } from '@/app/contexts/AuthContext';
 import { useUserActivity } from "@/hooks/useUserActivity";
 import { generateEncryptedTrackingUrl } from "@/lib/encryption-utils";
 import { getFile, uploadFile } from "@/app/firebase/storage";
-import { compressImage, compressionPresets, formatFileSize } from "@/lib/image-compression";
+import { compressImage, compressionPresets } from "@/lib/image-compression";
 import { toast, Toaster } from 'react-hot-toast';
 
 interface ModalState {
@@ -87,6 +87,29 @@ const updateCachedTransaction = (
 const removeCachedTransaction = (transactions: any[], transactionId: string) =>
   transactions.filter(tx => tx.transaction_id !== transactionId);
 
+const refreshCachedTransaction = async (
+  transactionId: string,
+  isCacheLoaded: boolean,
+  setAllTransactionsCache: React.Dispatch<React.SetStateAction<any[]>>
+) => {
+  if (!isCacheLoaded) return;
+  try {
+    const fresh = await getSellTransactionByTransactionId(transactionId);
+    if (!fresh) return;
+
+    const txId = (fresh as any).transaction_id || (fresh as any).id || transactionId;
+    setAllTransactionsCache(prev => {
+      const exists = prev.some(t => t.transaction_id === txId);
+      if (exists) {
+        return updateCachedTransaction(prev, txId, () => ({ ...fresh, transaction_id: txId }));
+      }
+      return [{ ...fresh, transaction_id: txId }, ...prev];
+    });
+  } catch (error) {
+    console.error("Error refreshing cached transaction:", error);
+  }
+};
+
 export default function salesPage() {
   const [search, setSearch] = useState(""); // Search input state
   const [data, setDatas] = useState<any>([]); // Current categories
@@ -101,6 +124,11 @@ export default function salesPage() {
   const [pageSize, setPageSize] = useState(20); // Default page size is 20
   const [trigger, setTrigger] = useState(false);
   const { hasPermission, currentUser } = useAuth(); // Get hasPermission and currentUser from AuthContext
+  const preSearchFiltersRef = useRef<{
+    status: OrderStatusFilter;
+    payment: PaymentStatusFilter;
+    shipping: ShippingStatusFilter;
+  } | null>(null);
   
   // Full search cache - stores all transactions for client-side search
   const [allTransactionsCache, setAllTransactionsCache] = useState<any[]>([]);
@@ -301,7 +329,17 @@ export default function salesPage() {
       setLoading(true);
       if (search.trim() === "") {
         // Reset to paginated behavior when search is cleared
-        setStatusFilter(OrderStatusFilter.ALL)
+        if (preSearchFiltersRef.current) {
+          // Restore filters that were active before search
+          setStatusFilter(preSearchFiltersRef.current.status);
+          setPaymentStatusFilter(preSearchFiltersRef.current.payment);
+          setShippingStatusFilter(preSearchFiltersRef.current.shipping);
+          preSearchFiltersRef.current = null;
+        } else {
+          setStatusFilter(OrderStatusFilter.ALL);
+          setPaymentStatusFilter(PaymentStatusFilter.ALL);
+          setShippingStatusFilter(ShippingStatusFilter.ALL);
+        }
         setCurrentPage(1);
 
         // If cache is already loaded, stay client-side and do not refetch.
@@ -316,6 +354,15 @@ export default function salesPage() {
         setHasNext(result.hasNext);
         setHasPrev(result.hasPrev);
       } else {
+        // Capture current filters before entering search (only once per search session)
+        if (!preSearchFiltersRef.current) {
+          preSearchFiltersRef.current = {
+            status: statusFilter,
+            payment: paymentStatusFilter,
+            shipping: shippingStatusFilter
+          };
+        }
+
         // Load all transactions into cache if not already loaded
         let cacheData = allTransactionsCache;
         
@@ -345,6 +392,8 @@ export default function salesPage() {
 
         // Let useEffect handle filtering/slicing once cache is loaded
         setStatusFilter(OrderStatusFilter.ALL);
+        setPaymentStatusFilter(PaymentStatusFilter.ALL);
+        setShippingStatusFilter(ShippingStatusFilter.ALL);
         setCurrentPage(1);
       }
     } catch (error) {
@@ -1021,8 +1070,13 @@ export default function salesPage() {
               title: ModalTitle.SUCCESS,
               message: "บันทึกข้อมูลการจัดส่งสำเร็จ"
             });
-            // Refresh data
-            setTrigger(prev => !prev);
+            // Refresh cache (light) and keep server fallback for non-cached mode
+            if (shippingDetailsModal.transactionId) {
+              refreshCachedTransaction(shippingDetailsModal.transactionId, isCacheLoaded, setAllTransactionsCache);
+            }
+            if (!isCacheLoaded) {
+              setTrigger(prev => !prev);
+            }
           }}
           onCancel={closeShippingDetailsModal}
         />
@@ -1046,8 +1100,13 @@ export default function salesPage() {
               message: "บันทึกข้อมูลการชำระสำเร็จ"
             });
 
-            // Refresh data
-            setTrigger(prev => !prev);
+            // Refresh cache (light) and keep server fallback for non-cached mode
+            if (paymentDetailsModal.transactionId) {
+              refreshCachedTransaction(paymentDetailsModal.transactionId, isCacheLoaded, setAllTransactionsCache);
+            }
+            if (!isCacheLoaded) {
+              setTrigger(prev => !prev);
+            }
           } }
           onCancel={closePaymentDetailsModal}      />
       )}
