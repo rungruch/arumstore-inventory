@@ -22,6 +22,12 @@ import { generateEncryptedTrackingUrl } from "@/lib/encryption-utils";
 import { getFile, uploadFile } from "@/app/firebase/storage";
 import { compressImage, compressionPresets } from "@/lib/image-compression";
 import { toast, Toaster } from 'react-hot-toast';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 
 interface ModalState {
   isOpen: boolean;
@@ -171,7 +177,6 @@ export default function salesPage() {
   const [paymentStatusFilter, setPaymentStatusFilter] = useState<PaymentStatusFilter>(PaymentStatusFilter.ALL);
   const [shippingStatusFilter, setShippingStatusFilter] = useState<ShippingStatusFilter>(ShippingStatusFilter.ALL);
   const [isFilterCollapsed, setIsFilterCollapsed] = useState(true);
-  const [hoveredShipping, setHoveredShipping] = useState<string | null>(null);
   const [dateRange, setDateRange] = useState({
     startDate: new Date(),
     endDate: new Date()
@@ -191,7 +196,6 @@ export default function salesPage() {
     currentPaymentMethod: undefined,
     currentPaymentDetails: undefined
   });
-  const [hoveredPayment, setHoveredPayment] = useState<string | null>(null);
   const [packingModal, setPackingModal] = useState<{
     isOpen: boolean;
     orders: any[];
@@ -217,7 +221,6 @@ export default function salesPage() {
   const barcodeInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
 
-  // Fetch initial data on component mount
   useEffect(() => {
     // Prevent fetching if search is active (client-side pagination handles it)
     if (search.trim() !== "") return;
@@ -2331,125 +2334,126 @@ export default function salesPage() {
                       </div>
                     </div>
                     </td>
-                  <td 
-                  className="p-2 whitespace-nowrap"
-                  onMouseEnter={(e) => {
-                    setHoveredShipping(data.transaction_id);
-                    setTooltipPosition({
-                      x: e.clientX,
-                      y: e.clientY
-                    });
-                  }}
-                  onMouseMove={(e) => {
-                    setTooltipPosition({
-                      x: e.clientX,
-                      y: e.clientY
-                    });
-                  }}
-                  onMouseLeave={(e) => {
-                    setHoveredShipping(null)
-                  }}
-                  >
+                  <td className="p-2 whitespace-nowrap">
                     {/* Handle three shipping states: full details, packed only, or no data */}
                     {data.shipping_details && data.shipping_details.shipping_date ? (
                       // Case 1: Full shipping details (has shipping_date)
-                      <div
-                      onClick={() => openShippingDetailsModal(data.transaction_id, data.shipping_method, data.shipping_address, data)}
-                      >
-                        <div
-                          className="cursor-pointer hover:underline"
-                        >
-                          {new Date(data?.shipping_details?.shipping_date ? data.shipping_details.shipping_date.toDate() : 0).toLocaleString('th-TH', {
-                            year: 'numeric',
-                            month: 'short',
-                            day: 'numeric',
-                          })}
-                          {hoveredShipping === data.transaction_id && (
+                      <TooltipProvider>
+                        <Tooltip delayDuration={0}>
+                          <TooltipTrigger asChild>
                             <div
-                              className="absolute bg-white border border-gray-200 shadow-lg rounded-md p-3 z-50 tooltip-container dark:bg-zinc-800"
-                              style={{
-                                top: window.innerWidth <= 768 ? '50%' : `${tooltipPosition.y}px`,
-                                left: window.innerWidth <= 768 ? '50%' : `${tooltipPosition.x + 20}px`,
-                                transform: window.innerWidth <= 768 ? 'translate(-50%, -50%)' : 'none',
-                                maxWidth: window.innerWidth <= 768 ? '90vw' : '450px',
-                                maxHeight: '80vh',
-                                overflow: 'auto',
-                                position: window.innerWidth <= 768 ? 'fixed' : 'absolute'
-                              }}
+                              onClick={() => openShippingDetailsModal(data.transaction_id, data.shipping_method, data.shipping_address, data)}
+                              className="cursor-pointer"
                             >
-                              <h3 className="font-bold text-gray-800 border-b pb-1 mb-2 dark:text-white">รายละเอียดการจัดส่ง</h3>
-                              <div className="text-sm space-y-1">
-                                <p><span className="font-semibold">วิธีการจัดส่ง:</span> {data.shipping_details.shipping_method}</p>
-                                <p><span className="font-semibold">วันที่ส่ง:</span> {
+                              <div className="hover:underline">
+                                {new Date(data?.shipping_details?.shipping_date ? data.shipping_details.shipping_date.toDate() : 0).toLocaleString('th-TH', {
+                                  year: 'numeric',
+                                  month: 'short',
+                                  day: 'numeric',
+                                })}
+                              </div>
+                              <div className="text-sm text-gray-600 dark:text-zinc-300">
+                                {data.shipping_details.shipping_method}
+                              </div>
+                            </div>
+                          </TooltipTrigger>
+                          <TooltipContent className="max-w-[450px] max-h-[70vh] overflow-y-auto overflow-x-hidden z-50 bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 shadow-xl p-0 rounded-lg">
+                            <div className="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-zinc-800 dark:to-zinc-800 px-4 py-3 border-b border-gray-200 dark:border-zinc-700">
+                              <h3 className="font-semibold text-base text-gray-900 dark:text-white flex items-center gap-2">
+                                <svg className="w-5 h-5 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" />
+                                </svg>
+                                รายละเอียดการจัดส่ง
+                              </h3>
+                            </div>
+                            <div className="p-4 space-y-3 text-sm">
+                              <div className="flex items-start gap-2">
+                                <span className="font-medium text-gray-700 dark:text-gray-300 min-w-[100px]">วิธีการจัดส่ง:</span>
+                                <span className="text-gray-900 dark:text-white font-medium">{data.shipping_details.shipping_method}</span>
+                              </div>
+                              <div className="flex items-start gap-2">
+                                <span className="font-medium text-gray-700 dark:text-gray-300 min-w-[100px]">วันที่ส่ง:</span>
+                                <span className="text-gray-900 dark:text-white">{
                                   new Date(data.shipping_details.shipping_date.toDate()).toLocaleString('th-TH', {
                                     year: 'numeric',
                                     month: 'short',
                                     day: 'numeric'
                                   })
-                                }</p>
-                                {data.shipping_details.tracking_number && (
-                                  <p><span className="font-semibold">เลขพัสดุ:</span> {data.shipping_details.tracking_number}</p>
-                                )}
-                                {data.shipping_details.image && (
+                                }</span>
+                              </div>
+                              {data.shipping_details.tracking_number && (
+                                <div className="flex items-start gap-2">
+                                  <span className="font-medium text-gray-700 dark:text-gray-300 min-w-[100px]">เลขพัสดุ:</span>
+                                  <span className="text-gray-900 dark:text-white font-mono text-xs bg-gray-100 dark:bg-zinc-800 px-2 py-1 rounded">{data.shipping_details.tracking_number}</span>
+                                </div>
+                              )}
+                              {data.shipping_details.image && (
+                                <div className="mt-3 pt-3 border-t border-gray-200 dark:border-zinc-700">
+                                  <p className="font-medium text-gray-700 dark:text-gray-300 mb-2">รูปภาพการจัดส่ง</p>
                                   <img
                                     src={data.shipping_details.image}
                                     alt="Uploaded preview"
-                                    className="mt-4 w-48 h-48 object-cover rounded-md shadow-md"
-                                  />
-                                )}
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                        <div className="text-sm text-gray-600 dark:text-zinc-300">
-                          {data.shipping_details.shipping_method}
-                        </div>
-                      </div>
-                    ) : data.shipping_details && data.shipping_details.image ? (
-                      // Case 2: Packed only (has image but no shipping_date)
-                      <div
-                        onClick={() => openShippingDetailsModal(data.transaction_id, data.shipping_method, data.shipping_address, data)}
-                        className="cursor-pointer"
-                      >
-                        <div className="flex items-center gap-2">
-                          <div className="w-3 h-3 bg-orange-500 rounded-full"></div>
-                          <span className="text-orange-600 dark:text-orange-400 font-medium">แพ็คแล้ว</span>
-                        </div>
-                        <div className="text-xs text-orange-500 dark:text-orange-400 mt-1">
-                          คลิกเพื่อเพิ่มข้อมูลจัดส่ง
-                        </div>
-                        {hoveredShipping === data.transaction_id && (
-                          <div
-                            className="absolute bg-white border border-gray-200 shadow-lg rounded-md p-3 z-50 tooltip-container dark:bg-zinc-800"
-                            style={{
-                              top: window.innerWidth <= 768 ? '50%' : `${tooltipPosition.y}px`,
-                              left: window.innerWidth <= 768 ? '50%' : `${tooltipPosition.x + 20}px`,
-                              transform: window.innerWidth <= 768 ? 'translate(-50%, -50%)' : 'none',
-                              maxWidth: window.innerWidth <= 768 ? '90vw' : '450px',
-                              maxHeight: '80vh',
-                              overflow: 'auto',
-                              position: window.innerWidth <= 768 ? 'fixed' : 'absolute'
-                            }}
-                          >
-                            <h3 className="font-bold text-gray-800 border-b pb-1 mb-2 dark:text-white">สถานะการแพ็ค</h3>
-                            <div className="text-sm space-y-1">
-                              <p><span className="font-semibold">สถานะ:</span> <span className="text-orange-600">แพ็คแล้ว</span></p>
-                              <p className="text-gray-600 dark:text-gray-400">สินค้าได้ถูกแพ็คเรียบร้อยแล้ว</p>
-                              <p className="text-sm text-blue-600 dark:text-blue-400">คลิกเพื่อเพิ่มข้อมูลการจัดส่ง</p>
-                              {data.shipping_details.image && (
-                                <div className="mt-2">
-                                  <p className="font-semibold mb-1">รูปภาพการแพ็ค:</p>
-                                  <img
-                                    src={data.shipping_details.image}
-                                    alt="Packing image"
-                                    className="w-48 h-48 object-cover rounded-md shadow-md"
+                                    className="w-full max-w-[200px] h-auto object-cover rounded-lg shadow-md border border-gray-200 dark:border-zinc-700"
                                   />
                                 </div>
                               )}
                             </div>
-                          </div>
-                        )}
-                      </div>
+                          </TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
+                    ) : data.shipping_details && data.shipping_details.image ? (
+                      // Case 2: Packed only (has image but no shipping_date)
+                      <TooltipProvider>
+                        <Tooltip delayDuration={0}>
+                          <TooltipTrigger asChild>
+                            <div
+                              onClick={() => openShippingDetailsModal(data.transaction_id, data.shipping_method, data.shipping_address, data)}
+                              className="cursor-pointer"
+                            >
+                              <div className="flex items-center gap-2">
+                                <div className="w-3 h-3 bg-orange-500 rounded-full"></div>
+                                <span className="text-orange-600 dark:text-orange-400 font-medium">แพ็คแล้ว</span>
+                              </div>
+                              <div className="text-xs text-orange-500 dark:text-orange-400 mt-1">
+                                คลิกเพื่อเพิ่มข้อมูลจัดส่ง
+                              </div>
+                            </div>
+                          </TooltipTrigger>
+                          <TooltipContent className="max-w-[450px] max-h-[70vh] overflow-y-auto overflow-x-hidden z-50 bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 shadow-xl p-0 rounded-lg">
+                            <div className="bg-gradient-to-r from-orange-50 to-amber-50 dark:from-zinc-800 dark:to-zinc-800 px-4 py-3 border-b border-gray-200 dark:border-zinc-700">
+                              <h3 className="font-semibold text-base text-gray-900 dark:text-white flex items-center gap-2">
+                                <div className="w-2 h-2 bg-orange-500 rounded-full animate-pulse"></div>
+                                สถานะการแพ็ค
+                              </h3>
+                            </div>
+                            <div className="p-4 space-y-3 text-sm">
+                              <div className="flex items-center gap-2 bg-orange-50 dark:bg-orange-900/20 px-3 py-2 rounded-md">
+                                <span className="font-medium text-gray-700 dark:text-gray-300">สถานะ:</span>
+                                <span className="text-orange-600 dark:text-orange-400 font-semibold">แพ็คแล้ว</span>
+                              </div>
+                              <p className="text-gray-600 dark:text-gray-400 leading-relaxed">สินค้าได้ถูกแพ็คเรียบร้อยแล้ว</p>
+                              <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 px-3 py-2 rounded-md">
+                                <p className="text-sm text-blue-700 dark:text-blue-400 flex items-center gap-2">
+                                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                  </svg>
+                                  คลิกเพื่อเพิ่มข้อมูลการจัดส่ง
+                                </p>
+                              </div>
+                              {data.shipping_details.image && (
+                                <div className="mt-3 pt-3 border-t border-gray-200 dark:border-zinc-700">
+                                  <p className="font-medium text-gray-700 dark:text-gray-300 mb-2">รูปภาพการแพ็ค</p>
+                                  <img
+                                    src={data.shipping_details.image}
+                                    alt="Packing image"
+                                    className="w-full max-w-[200px] h-auto object-cover rounded-lg shadow-md border border-gray-200 dark:border-zinc-700"
+                                  />
+                                </div>
+                              )}
+                            </div>
+                          </TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
                     ) : (
                       // Case 3: No shipping details at all
                         hasPermission('sales', 'edit') ? (
@@ -2466,54 +2470,54 @@ export default function salesPage() {
                         ) : null
                     )}
                   </td>
-                  <td 
-                  className="p-2 whitespace-nowrap"
-                  onMouseEnter={(e) => {
-                    setHoveredPayment(data.transaction_id);
-                    setTooltipPosition({
-                      x: e.clientX,
-                      y: e.clientY
-                    });
-                  }}
-                  onMouseMove={(e) => {
-                    setTooltipPosition({
-                      x: e.clientX,
-                      y: e.clientY
-                    });
-                  }}
-                  onMouseLeave={() => setHoveredPayment(null)}
-                  >
+                  <td className="p-2 whitespace-nowrap">
                     {/* Render different UI based on payment status */}
                     {data.payment_status === PaymentStatus.COMPLETED && (
-                      <div
-                        onClick={() => openPaymentDetailsModal(data.transaction_id, data.total_amount, data.payment_status, data.payment_method, data.payment_details)}
-                     >
+                      <TooltipProvider>
+                        <Tooltip delayDuration={0}>
+                          <TooltipTrigger asChild>
+                            <div
+                              onClick={() => openPaymentDetailsModal(data.transaction_id, data.total_amount, data.payment_status, data.payment_method, data.payment_details)}
+                              className="cursor-pointer"
+                            >
                         <div className="cursor-pointer hover:underline">
                           {new Date(data.payment_details.payment_date.toDate()).toLocaleString('th-TH', {
                             year: 'numeric',
                             month: 'short',
                             day: 'numeric',
                           })}
-                          {hoveredPayment === data.transaction_id && (
-                            <div
-                              className="absolute bg-white border border-gray-200 shadow-lg rounded-md p-3 z-50 tooltip-container dark:bg-zinc-800"
-                              style={{
-                                top: window.innerWidth <= 768 ? '50%' : `${tooltipPosition.y}px`,
-                                left: window.innerWidth <= 768 ? '50%' : `${tooltipPosition.x - 240}px`,
-                                transform: window.innerWidth <= 768 ? 'translate(-50%, -50%)' : 'none',
-                                minHeight: '100px',
-                                maxWidth: window.innerWidth <= 768 ? '90vw' : '450px',
-                                maxHeight: '80vh',
-                                overflow: 'auto',
-                                position: window.innerWidth <= 768 ? 'fixed' : 'absolute'
-                              }}
-                            >
-                              <h3 className="font-bold text-gray-800 border-b pb-1 mb-2 dark:text-white">รายละเอียดการชำระเงิน</h3>
-                              <div className="text-sm space-y-1">
-                                <p><span className="font-semibold">สถานะ:</span> {PaymentStatusDisplay[data.payment_status as keyof typeof PaymentStatusDisplay] || 'ไม่ระบุ'}</p>
-                                <p><span className="font-semibold">ยอดรวม:</span> {data.payment_details.payment_amount} บาท</p>
-                                <p><span className="font-semibold">วิธีการชำระเงิน:</span> {data.payment_method}</p>
-                                <p><span className="font-semibold">วันที่ชำระ:</span> {
+
+                        </div>
+                        <div className="text-sm text-green-600 dark:text-green-400 font-medium">
+                          {data.payment_method}
+                        </div>
+                            </div>
+                          </TooltipTrigger>
+                          <TooltipContent className="max-w-[450px] max-h-[70vh] overflow-y-auto overflow-x-hidden z-50 bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 shadow-xl p-0 rounded-lg">
+                            <div className="bg-gradient-to-r from-green-50 to-emerald-50 dark:from-zinc-800 dark:to-zinc-800 px-4 py-3 border-b border-gray-200 dark:border-zinc-700">
+                              <h3 className="font-semibold text-base text-gray-900 dark:text-white flex items-center gap-2">
+                                <svg className="w-5 h-5 text-green-600 dark:text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                                รายละเอียดการชำระเงิน
+                              </h3>
+                            </div>
+                            <div className="p-4 space-y-3 text-sm">
+                              <div className="flex items-start gap-2">
+                                <span className="font-medium text-gray-700 dark:text-gray-300 min-w-[110px]">สถานะ:</span>
+                                <span className="text-green-600 dark:text-green-400 font-semibold">{PaymentStatusDisplay[data.payment_status as keyof typeof PaymentStatusDisplay] || 'ไม่ระบุ'}</span>
+                              </div>
+                              <div className="flex items-start gap-2 bg-green-50 dark:bg-green-900/20 px-3 py-2 rounded-md">
+                                <span className="font-medium text-gray-700 dark:text-gray-300 min-w-[110px]">ยอดรวม:</span>
+                                <span className="text-gray-900 dark:text-white font-bold text-base">{data.payment_details.payment_amount.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} บาท</span>
+                              </div>
+                              <div className="flex items-start gap-2">
+                                <span className="font-medium text-gray-700 dark:text-gray-300 min-w-[110px]">วิธีการชำระ:</span>
+                                <span className="text-gray-900 dark:text-white font-medium">{data.payment_method}</span>
+                              </div>
+                              <div className="flex items-start gap-2">
+                                <span className="font-medium text-gray-700 dark:text-gray-300 min-w-[110px]">วันที่ชำระ:</span>
+                                <span className="text-gray-900 dark:text-white">{
                                   new Date(data.payment_details.payment_date.toDate()).toLocaleString('th-TH', {
                                     year: 'numeric',
                                     month: 'short',
@@ -2521,22 +2525,22 @@ export default function salesPage() {
                                     hour: '2-digit',
                                     minute: '2-digit'
                                   })
-                                }</p>
-                                {data.payment_details.image && (
+                                }</span>
+                              </div>
+                              {data.payment_details.image && (
+                                <div className="mt-3 pt-3 border-t border-gray-200 dark:border-zinc-700">
+                                  <p className="font-medium text-gray-700 dark:text-gray-300 mb-2">หลักฐานการชำระเงิน</p>
                                   <img
                                     src={data.payment_details.image}
                                     alt="Payment proof"
-                                    className="mt-4 w-48 h-48 object-cover rounded-md shadow-md"
+                                    className="w-full max-w-[200px] h-auto object-cover rounded-lg shadow-md border border-gray-200 dark:border-zinc-700"
                                   />
-                                )}
-                              </div>
+                                </div>
+                              )}
                             </div>
-                          )}
-                        </div>
-                        <div className="text-sm text-green-600 dark:text-green-400 font-medium">
-                          {data.payment_method}
-                        </div>
-                      </div>
+                          </TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
                     )}
 
                     {data.payment_status === PaymentStatus.PENDING_REFUND && (
