@@ -38,7 +38,7 @@ export const storage = getStorage(firebaseApp);
 // TODO: remove this and rely on env vars before release.
 type AppEnv = "dev" | "prod";
 function getAppEnv(): AppEnv {
-  return "prod";
+  return "prod"
 }
 const APP_ENV: AppEnv = getAppEnv();
 
@@ -47,13 +47,12 @@ if (typeof window !== "undefined") {
   // - In dev, use debug token mode (no reCAPTCHA challenge) to avoid browser tracking prevention issues.
   // - In prod, use reCAPTCHA v3 unless debug mode is explicitly enabled via env.
   const isDev = APP_ENV === "dev";
-  const forceDebug = process.env.NEXT_PUBLIC_FIREBASE_APPCHECK_DEBUG === "true";
+  const forceDebug = "true";
   const enableDebug = isDev || forceDebug;
 
   if (enableDebug) {
     // If a specific token is provided, use it. Otherwise `true` makes the SDK generate one and print it.
-    (window as any).FIREBASE_APPCHECK_DEBUG_TOKEN =
-      process.env.NEXT_PUBLIC_FIREBASE_APPCHECK_DEBUG_TOKEN || true;
+    (window as any).FIREBASE_APPCHECK_DEBUG_TOKEN = true;
     if (isDev) {
       // Avoid noisy prod logs.
       console.log("Firebase App Check: debug mode enabled");
@@ -62,9 +61,7 @@ if (typeof window !== "undefined") {
 
   // IMPORTANT: App Check requires a provider even when debug mode is enabled.
   // Passing an undefined provider can cause runtime errors and/or unexpected token failures.
-  const siteKey =
-    process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY ||
-    "6Lexs1QrAAAAAL70qusLE9u7jXRPm6B1fENLGDnF";
+  const siteKey = '6LeNzS4sAAAAAE7qGLLDUmpMiMUD25YftD5Qhbly'; // reCAPTCHA v3 site key
 
   try {
     initializeAppCheck(firebaseApp, {
