@@ -29,8 +29,8 @@ export const securityHeaders = [
       "img-src 'self' data: blob: https://firebasestorage.googleapis.com https://barcodeapi.org;",
       // Allow fonts from self and Google Fonts
       "font-src 'self' https://fonts.gstatic.com data:;",
-      // Allow connections to self, Google APIs, Firebase, websockets, data, blob
-      "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://firebasestorage.googleapis.com https://www.googleapis.com data: blob:;",
+      // Allow connections to self, Google APIs, Firebase, websockets, data, blob, and reCAPTCHA
+      "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://firebasestorage.googleapis.com https://www.googleapis.com https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/ data: blob:;",
       // Allow frames for Google sign-in and Firebase Auth
       "frame-src 'self' https://apis.google.com https://*.firebaseapp.com https://www.google.com/recaptcha/;",
       // Allow object, base-uri, form-action for self only
