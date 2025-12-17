@@ -36,6 +36,48 @@ interface ModalState2 {
   id: string;
 }
 
+const filterTransactionsBySearch = (transactions: any[], searchTerm: string) => {
+  const searchLower = searchTerm.toLowerCase().trim();
+  if (!searchLower) return transactions;
+
+  return transactions.filter((transaction) => {
+    const searchableFields = [
+      transaction.transaction_id?.toLowerCase() || '',
+      transaction.client_name?.toLowerCase() || '',
+      transaction.client_tel?.toLowerCase() || '',
+      transaction.client_email?.toLowerCase() || '',
+      transaction.tax_id?.toLowerCase() || '',
+      transaction.notes?.toLowerCase() || '',
+      transaction.shipping_address?.toLowerCase() || '',
+      ...(transaction.items?.map((item: any) => item.name?.toLowerCase() || '') || []),
+      ...(transaction.items?.map((item: any) => item.sku?.toLowerCase() || '') || [])
+    ];
+
+    return searchableFields.some(field => field.includes(searchLower));
+  });
+};
+
+const filterTransactionsByStatus = (
+  transactions: any[],
+  statusFilter: OrderStatusFilter,
+  paymentStatusFilter: PaymentStatusFilter,
+  shippingStatusFilter: ShippingStatusFilter
+) => {
+  let filtered = transactions;
+
+  if (statusFilter && statusFilter !== OrderStatusFilter.ALL) {
+    filtered = filtered.filter((t) => t.status === statusFilter);
+  }
+  if (paymentStatusFilter && paymentStatusFilter !== PaymentStatusFilter.ALL) {
+    filtered = filtered.filter((t) => t.payment_status === paymentStatusFilter);
+  }
+  if (shippingStatusFilter && shippingStatusFilter !== ShippingStatusFilter.ALL) {
+    filtered = filtered.filter((t) => t.shipping_status === shippingStatusFilter);
+  }
+
+  return filtered;
+};
+
 export default function salesPage() {
   const [search, setSearch] = useState(""); // Search input state
   const [data, setDatas] = useState<any>([]); // Current categories
@@ -140,6 +182,11 @@ export default function salesPage() {
 
   // Fetch initial data on component mount
   useEffect(() => {
+    // Prevent fetching if search is active (client-side pagination handles it)
+    if (search.trim() !== "") return;
+    // Once cache is loaded, stay fully client-side until refresh
+    if (isCacheLoaded) return;
+
     const fetchData = async () => {
       try {
         setLoading(true);
@@ -161,15 +208,55 @@ export default function salesPage() {
     };
 
     fetchData();
-  }, [pageSize, trigger, statusFilter, paymentStatusFilter, shippingStatusFilter, currentPage]);
+  }, [pageSize, trigger, statusFilter, paymentStatusFilter, shippingStatusFilter, currentPage, search, isCacheLoaded]);
+
+  // When cache is loaded, all list views become client-side (no more list refetches)
+  useEffect(() => {
+    if (!isCacheLoaded) return;
+
+    const isSearching = search.trim() !== "";
+    const base = allTransactionsCache;
+
+    // Preserve existing behavior:
+    // - Search mode ignores status/payment/shipping filters (search-only)
+    // - Non-search mode applies status/payment/shipping filters
+    const filtered = isSearching
+      ? filterTransactionsBySearch(base, search)
+      : filterTransactionsByStatus(base, statusFilter, paymentStatusFilter, shippingStatusFilter);
+
+    const totalCount = filtered.length;
+    const computedTotalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+    const safePage = Math.min(Math.max(1, currentPage), computedTotalPages);
+
+    if (safePage !== currentPage) {
+      setCurrentPage(safePage);
+      return;
+    }
+
+    const startIndex = (safePage - 1) * pageSize;
+    const endIndex = startIndex + pageSize;
+    const pageData = filtered.slice(startIndex, endIndex);
+
+    setDatas(pageData);
+    setTotalData(totalCount);
+    setTotalPages(computedTotalPages);
+    setHasNext(safePage < computedTotalPages);
+    setHasPrev(safePage > 1);
+  }, [
+    isCacheLoaded,
+    allTransactionsCache,
+    search,
+    statusFilter,
+    paymentStatusFilter,
+    shippingStatusFilter,
+    currentPage,
+    pageSize
+  ]);
 
   // Reload cache when data changes (new transaction added, etc.)
   useEffect(() => {
-    if (isCacheLoaded) {
-      // Clear cache to force reload on next search
-      setIsCacheLoaded(false);
-      setAllTransactionsCache([]);
-    }
+    // Intentionally do NOT clear cache after it's loaded.
+    // Goal: after first search fetches all data, avoid list re-fetches until browser refresh.
   }, [trigger]);
 
   // Handle page size change
@@ -178,44 +265,20 @@ export default function salesPage() {
     setPageSize(newSize);
     setCurrentPage(1);
 
+    // After cache is loaded, paging is fully client-side
+    if (isCacheLoaded) return;
+
     try {
       setLoading(true);
+      // Normal pagination (only when cache not loaded)
+      const totalCount = await getTotalSellTransactionCount(statusFilter, paymentStatusFilter, shippingStatusFilter);
+      setTotalData(totalCount);
       
-      // If we're in search mode, re-apply search with new page size
-      if (search.trim() !== "" && isCacheLoaded) {
-        const searchLower = search.toLowerCase().trim();
-        const filteredTransactions = allTransactionsCache.filter((transaction) => {
-          const searchableFields = [
-            transaction.transaction_id?.toLowerCase() || '',
-            transaction.client_name?.toLowerCase() || '',
-            transaction.client_tel?.toLowerCase() || '',
-            transaction.client_email?.toLowerCase() || '',
-            transaction.tax_id?.toLowerCase() || '',
-            transaction.notes?.toLowerCase() || '',
-            transaction.shipping_address?.toLowerCase() || '',
-            ...(transaction.items?.map((item: any) => item.name?.toLowerCase() || '') || []),
-            ...(transaction.items?.map((item: any) => item.sku?.toLowerCase() || '') || [])
-          ];
-          return searchableFields.some(field => field.includes(searchLower));
-        });
-        
-        const paginatedResults = filteredTransactions.slice(0, newSize);
-        setDatas(paginatedResults);
-        setTotalData(filteredTransactions.length);
-        setTotalPages(Math.ceil(filteredTransactions.length / newSize));
-        setHasNext(filteredTransactions.length > newSize);
-        setHasPrev(false);
-      } else {
-        // Normal pagination
-        const totalCount = await getTotalSellTransactionCount(statusFilter, paymentStatusFilter, shippingStatusFilter);
-        setTotalData(totalCount);
-        
-        const result = await getSellTransactionPaginatedSimple(1, newSize, statusFilter, paymentStatusFilter, shippingStatusFilter);
-        setDatas(result.data);
-        setTotalPages(result.totalPages);
-        setHasNext(result.hasNext);
-        setHasPrev(result.hasPrev);
-      }
+      const result = await getSellTransactionPaginatedSimple(1, newSize, statusFilter, paymentStatusFilter, shippingStatusFilter);
+      setDatas(result.data);
+      setTotalPages(result.totalPages);
+      setHasNext(result.hasNext);
+      setHasPrev(result.hasPrev);
     } catch (error) {
       console.error("Error fetching data:", error);
     } finally {
@@ -231,6 +294,10 @@ export default function salesPage() {
         // Reset to paginated behavior when search is cleared
         setStatusFilter(OrderStatusFilter.ALL)
         setCurrentPage(1);
+
+        // If cache is already loaded, stay client-side and do not refetch.
+        if (isCacheLoaded) return;
+
         const totalCount = await getTotalSellTransactionCount(statusFilter, paymentStatusFilter, shippingStatusFilter);
         setTotalData(totalCount);
         
@@ -267,40 +334,9 @@ export default function salesPage() {
           }
         }
 
-        // Perform client-side fuzzy search
-        const searchLower = search.toLowerCase().trim();
-        const filteredTransactions = cacheData.filter((transaction) => {
-          // Search across multiple fields for LIKE behavior
-          const searchableFields = [
-            transaction.transaction_id?.toLowerCase() || '',
-            transaction.client_name?.toLowerCase() || '',
-            transaction.client_tel?.toLowerCase() || '',
-            transaction.client_email?.toLowerCase() || '',
-            transaction.tax_id?.toLowerCase() || '',
-            transaction.notes?.toLowerCase() || '',
-            transaction.shipping_address?.toLowerCase() || '',
-            // Search in items as well
-            ...(transaction.items?.map((item: any) => item.name?.toLowerCase() || '') || []),
-            ...(transaction.items?.map((item: any) => item.sku?.toLowerCase() || '') || [])
-          ];
-          
-          // Check if any field contains the search term
-          return searchableFields.some(field => field.includes(searchLower));
-        });
-
-        setStatusFilter(OrderStatusFilter.ALL)
-        
-        // Client-side pagination for search results
-        const startIndex = 0; // Always show from beginning for search
-        const endIndex = pageSize;
-        const paginatedResults = filteredTransactions.slice(startIndex, endIndex);
-        
-        setDatas(paginatedResults);
+        // Let useEffect handle filtering/slicing once cache is loaded
+        setStatusFilter(OrderStatusFilter.ALL);
         setCurrentPage(1);
-        setTotalData(filteredTransactions.length);
-        setTotalPages(Math.ceil(filteredTransactions.length / pageSize));
-        setHasNext(filteredTransactions.length > pageSize);
-        setHasPrev(false);
       }
     } catch (error) {
       console.error("Error during search:", error);
@@ -316,33 +352,9 @@ export default function salesPage() {
     const nextPage = currentPage + 1;
     setCurrentPage(nextPage);
     
-    // If we're in search mode, handle client-side pagination
-    if (search.trim() !== "" && isCacheLoaded) {
-      const searchLower = search.toLowerCase().trim();
-      const filteredTransactions = allTransactionsCache.filter((transaction) => {
-        const searchableFields = [
-          transaction.transaction_id?.toLowerCase() || '',
-          transaction.client_name?.toLowerCase() || '',
-          transaction.client_tel?.toLowerCase() || '',
-          transaction.client_email?.toLowerCase() || '',
-          transaction.tax_id?.toLowerCase() || '',
-          transaction.notes?.toLowerCase() || '',
-          transaction.shipping_address?.toLowerCase() || '',
-          ...(transaction.items?.map((item: any) => item.name?.toLowerCase() || '') || []),
-          ...(transaction.items?.map((item: any) => item.sku?.toLowerCase() || '') || [])
-        ];
-        return searchableFields.some(field => field.includes(searchLower));
-      });
-      
-      const startIndex = (nextPage - 1) * pageSize;
-      const endIndex = startIndex + pageSize;
-      const paginatedResults = filteredTransactions.slice(startIndex, endIndex);
-      
-      setDatas(paginatedResults);
-      setHasNext(endIndex < filteredTransactions.length);
-      setHasPrev(nextPage > 1);
-    }
-    // The useEffect will handle fetching the new data for regular pagination
+    // If cache is loaded, the local-mode effect will update the visible data.
+    if (isCacheLoaded) return;
+    // The server fetch useEffect will handle fetching the new data for regular pagination.
   };
 
   // Handle previous page navigation
@@ -352,33 +364,9 @@ export default function salesPage() {
     const prevPage = currentPage - 1;
     setCurrentPage(prevPage);
     
-    // If we're in search mode, handle client-side pagination
-    if (search.trim() !== "" && isCacheLoaded) {
-      const searchLower = search.toLowerCase().trim();
-      const filteredTransactions = allTransactionsCache.filter((transaction) => {
-        const searchableFields = [
-          transaction.transaction_id?.toLowerCase() || '',
-          transaction.client_name?.toLowerCase() || '',
-          transaction.client_tel?.toLowerCase() || '',
-          transaction.client_email?.toLowerCase() || '',
-          transaction.tax_id?.toLowerCase() || '',
-          transaction.notes?.toLowerCase() || '',
-          transaction.shipping_address?.toLowerCase() || '',
-          ...(transaction.items?.map((item: any) => item.name?.toLowerCase() || '') || []),
-          ...(transaction.items?.map((item: any) => item.sku?.toLowerCase() || '') || [])
-        ];
-        return searchableFields.some(field => field.includes(searchLower));
-      });
-      
-      const startIndex = (prevPage - 1) * pageSize;
-      const endIndex = startIndex + pageSize;
-      const paginatedResults = filteredTransactions.slice(startIndex, endIndex);
-      
-      setDatas(paginatedResults);
-      setHasNext(endIndex < filteredTransactions.length);
-      setHasPrev(prevPage > 1);
-    }
-    // The useEffect will handle fetching the new data for regular pagination
+    // If cache is loaded, the local-mode effect will update the visible data.
+    if (isCacheLoaded) return;
+    // The server fetch useEffect will handle fetching the new data for regular pagination.
   };
 
   const handleStatusChange = async (
