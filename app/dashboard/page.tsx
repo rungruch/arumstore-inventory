@@ -175,40 +175,40 @@ const DashboardPage = () => {
         <div className="bg-white dark:bg-zinc-800 rounded-xl p-5 shadow-md hover:shadow-lg transition-all duration-300 border border-gray-100 dark:border-gray-700">
           <span className="text-gray-500 dark:text-gray-400 text-sm font-medium mb-2 block">ยอดขายวันนี้ (ทั้งหมด)</span>
           <div className="flex items-center">
-            <BadgeDollarSign className="mr-3 text-blue-500 dark:text-blue-400" size={20} />
-            <span className="text-2xl font-bold text-gray-800 dark:text-white">{loading ? "-" : formatCurrency(summary.todaySales)}</span>
+            <BadgeDollarSign className="mr-3 text-blue-500 dark:text-blue-400 flex-shrink-0" size={20} />
+            <span className="text-2xl font-bold text-gray-800 dark:text-white truncate">{loading ? "-" : formatCurrency(summary.todaySales)}</span>
           </div>
         </div>
 
         <div className="bg-white dark:bg-zinc-800 rounded-xl p-5 shadow-md hover:shadow-lg transition-all duration-300 border border-gray-100 dark:border-gray-700">
           <span className="text-gray-500 dark:text-gray-400 text-sm font-medium mb-2 block">ยอดขายวันนี้ (ยืนยันแล้ว)</span>
           <div className="flex items-center">
-            <BadgeDollarSign className="mr-3 text-green-500 dark:text-green-400" size={20} />
-            <span className="text-2xl font-bold text-gray-800 dark:text-white">{loading ? "-" : formatCurrency(summary.todaySalesConfirmed)}</span>
+            <BadgeDollarSign className="mr-3 text-green-500 dark:text-green-400 flex-shrink-0" size={20} />
+            <span className="text-2xl font-bold text-gray-800 dark:text-white truncate">{loading ? "-" : formatCurrency(summary.todaySalesConfirmed)}</span>
           </div>
         </div>
         
         <div className="bg-white dark:bg-zinc-800 rounded-xl p-5 shadow-md hover:shadow-lg transition-all duration-300 border border-gray-100 dark:border-gray-700">
           <span className="text-gray-500 dark:text-gray-400 text-sm font-medium mb-2 block">ยอดขายเดือน {currentMonth}</span>
           <div className="flex items-center">
-            <BarChart3 className="mr-3 text-green-500 dark:text-green-400" size={20} />
-            <span className="text-2xl font-bold text-gray-800 dark:text-white">{loading ? "-" : formatCurrency(summary.monthlySales)}</span>
+            <BarChart3 className="mr-3 text-green-500 dark:text-green-400 flex-shrink-0" size={20} />
+            <span className="text-2xl font-bold text-gray-800 dark:text-white truncate">{loading ? "-" : formatCurrency(summary.monthlySales)}</span>
           </div>
         </div>
         
         <div className="bg-white dark:bg-zinc-800 rounded-xl p-5 shadow-md hover:shadow-lg transition-all duration-300 border border-gray-100 dark:border-gray-700">
           <span className="text-gray-500 dark:text-gray-400 text-sm font-medium mb-2 block">ยอดขายรวมทั้งปี {new Date().getFullYear() + 543}</span>
           <div className="flex items-center">
-            <Banknote className="mr-3 text-amber-500 dark:text-amber-400" size={20} />
-            <span className="text-2xl font-bold text-gray-800 dark:text-white">{loading ? "-" : formatCurrency(summary.totalSales)}</span>
+            <Banknote className="mr-3 text-amber-500 dark:text-amber-400 flex-shrink-0" size={20} />
+            <span className="text-2xl font-bold text-gray-800 dark:text-white truncate">{loading ? "-" : formatCurrency(summary.totalSales)}</span>
           </div>
         </div>
         
         <div className="bg-white dark:bg-zinc-800 rounded-xl p-5 shadow-md hover:shadow-lg transition-all duration-300 border border-gray-100 dark:border-gray-700">
           <span className="text-gray-500 dark:text-gray-400 text-sm font-medium mb-2 block">จำนวนสินค้ารวม</span>
           <div className="flex items-center">
-            <Building2 className="mr-3 text-purple-500 dark:text-purple-400" size={20} />
-            <span className="text-2xl font-bold text-gray-800 dark:text-white">{loading ? "-" : formatCurrency(summary.inventoryValue)}</span>
+            <Building2 className="mr-3 text-purple-500 dark:text-purple-400 flex-shrink-0" size={20} />
+            <span className="text-2xl font-bold text-gray-800 dark:text-white truncate">{loading ? "-" : formatCurrency(summary.inventoryValue)}</span>
           </div>
         </div>
       </div>
@@ -218,9 +218,9 @@ const DashboardPage = () => {
         <div className="bg-gradient-to-br from-emerald-50 to-green-50 dark:from-emerald-900/20 dark:to-green-900/20 rounded-xl p-5 shadow-md hover:shadow-lg transition-all duration-300 border border-emerald-200 dark:border-emerald-700">
           <span className="text-emerald-700 dark:text-emerald-300 text-sm font-medium mb-2 block">กำไรวันนี้ (ยืนยันแล้ว)</span>
           <div className="flex items-center justify-between">
-            <div className="flex items-center">
-              <TrendingUp className="mr-3 text-emerald-600 dark:text-emerald-400" size={20} />
-              <span className="text-2xl font-bold text-emerald-800 dark:text-emerald-200">{loading ? "-" : formatCurrency(summary.todayProfit)}</span>
+            <div className="flex items-center min-w-0">
+              <TrendingUp className="mr-3 text-emerald-600 dark:text-emerald-400 flex-shrink-0" size={20} />
+              <span className="text-2xl font-bold text-emerald-800 dark:text-emerald-200 truncate">{loading ? "-" : formatCurrency(summary.todayProfit)}</span>
             </div>
           </div>
           <div className="mt-2">
@@ -233,9 +233,9 @@ const DashboardPage = () => {
         <div className="bg-gradient-to-br from-teal-50 to-cyan-50 dark:from-teal-900/20 dark:to-cyan-900/20 rounded-xl p-5 shadow-md hover:shadow-lg transition-all duration-300 border border-teal-200 dark:border-teal-700">
           <span className="text-teal-700 dark:text-teal-300 text-sm font-medium mb-2 block">กำไรวันนี้ (ทั้งหมด)</span>
           <div className="flex items-center justify-between">
-            <div className="flex items-center">
-              <TrendingUp className="mr-3 text-teal-600 dark:text-teal-400" size={20} />
-              <span className="text-2xl font-bold text-teal-800 dark:text-teal-200">{loading ? "-" : formatCurrency(summary.todayProfitAll)}</span>
+            <div className="flex items-center min-w-0">
+              <TrendingUp className="mr-3 text-teal-600 dark:text-teal-400 flex-shrink-0" size={20} />
+              <span className="text-2xl font-bold text-teal-800 dark:text-teal-200 truncate">{loading ? "-" : formatCurrency(summary.todayProfitAll)}</span>
             </div>
           </div>
           <div className="mt-2">
@@ -248,9 +248,9 @@ const DashboardPage = () => {
         <div className="bg-gradient-to-br from-green-50 to-lime-50 dark:from-green-900/20 dark:to-lime-900/20 rounded-xl p-5 shadow-md hover:shadow-lg transition-all duration-300 border border-green-200 dark:border-green-700">
           <span className="text-green-700 dark:text-green-300 text-sm font-medium mb-2 block">กำไรเดือน {currentMonth}</span>
           <div className="flex items-center justify-between">
-            <div className="flex items-center">
-              <TrendingUp className="mr-3 text-green-600 dark:text-green-400" size={20} />
-              <span className="text-2xl font-bold text-green-800 dark:text-green-200">{loading ? "-" : formatCurrency(summary.monthlyProfit)}</span>
+            <div className="flex items-center min-w-0">
+              <TrendingUp className="mr-3 text-green-600 dark:text-green-400 flex-shrink-0" size={20} />
+              <span className="text-2xl font-bold text-green-800 dark:text-green-200 truncate">{loading ? "-" : formatCurrency(summary.monthlyProfit)}</span>
             </div>
           </div>
           <div className="mt-2">
@@ -263,9 +263,9 @@ const DashboardPage = () => {
         <div className="bg-gradient-to-br from-lime-50 to-yellow-50 dark:from-lime-900/20 dark:to-yellow-900/20 rounded-xl p-5 shadow-md hover:shadow-lg transition-all duration-300 border border-lime-200 dark:border-lime-700">
           <span className="text-lime-700 dark:text-lime-300 text-sm font-medium mb-2 block">กำไรรวมทั้งปี {new Date().getFullYear() + 543}</span>
           <div className="flex items-center justify-between">
-            <div className="flex items-center">
-              <TrendingUp className="mr-3 text-lime-600 dark:text-lime-400" size={20} />
-              <span className="text-2xl font-bold text-lime-800 dark:text-lime-200">{loading ? "-" : formatCurrency(summary.totalProfit)}</span>
+            <div className="flex items-center min-w-0">
+              <TrendingUp className="mr-3 text-lime-600 dark:text-lime-400 flex-shrink-0" size={20} />
+              <span className="text-2xl font-bold text-lime-800 dark:text-lime-200 truncate">{loading ? "-" : formatCurrency(summary.totalProfit)}</span>
             </div>
           </div>
           <div className="mt-2">
