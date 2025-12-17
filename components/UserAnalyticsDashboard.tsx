@@ -1,8 +1,6 @@
 "use client";
 
 import { useState, useEffect } from 'react';
-import { collection, query, orderBy, limit, getDocs, where } from 'firebase/firestore';
-import { db } from '@/app/firebase/clientApp';
 import { getCachedActivityAnalytics } from '@/app/firebase/firestoreActivityCache';
 import { 
   BarChart, 

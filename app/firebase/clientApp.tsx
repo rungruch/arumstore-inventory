@@ -30,16 +30,37 @@ export const db = getFirestore(firebaseApp);
 export const storage = getStorage(firebaseApp);
 
 if (typeof window !== "undefined") {
-  // IMPORTANT: Only set this for local development and debugging.
-  // Remove or comment out for production builds.
-  if (process.env.NODE_ENV === 'development') {
-    // Use a specific debug token if provided in env, otherwise true (generates new one)
-    (window as any).FIREBASE_APPCHECK_DEBUG_TOKEN = 
+  // Firebase App Check
+  // - In dev, use debug token mode (no reCAPTCHA challenge) to avoid browser tracking prevention issues.
+  // - In prod, use reCAPTCHA v3 unless debug mode is explicitly enabled via env.
+  const forceDebug = process.env.NEXT_PUBLIC_FIREBASE_APPCHECK_DEBUG === "true";
+  const isDev = process.env.NODE_ENV === "development";
+  const enableDebug = forceDebug || isDev;
+
+  if (enableDebug) {
+    // If a specific token is provided, use it. Otherwise `true` makes the SDK generate one and print it.
+    (window as any).FIREBASE_APPCHECK_DEBUG_TOKEN =
       process.env.NEXT_PUBLIC_FIREBASE_APPCHECK_DEBUG_TOKEN || true;
+    if (isDev) {
+      // Avoid noisy prod logs.
+      console.log("Firebase App Check: debug mode enabled");
+    }
   }
 
-  initializeAppCheck(firebaseApp, {
-    provider: new ReCaptchaV3Provider(process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY || '6Lexs1QrAAAAAL70qusLE9u7jXRPm6B1fENLGDnF'),
-    isTokenAutoRefreshEnabled: true
-  });
+  // IMPORTANT: App Check requires a provider even when debug mode is enabled.
+  // Passing an undefined provider can cause runtime errors and/or unexpected token failures.
+  const siteKey =
+    process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY ||
+    "6Lexs1QrAAAAAL70qusLE9u7jXRPm6B1fENLGDnF";
+
+  try {
+    initializeAppCheck(firebaseApp, {
+      provider: new ReCaptchaV3Provider(siteKey),
+      isTokenAutoRefreshEnabled: true,
+    });
+  } catch (err) {
+    // If App Check is enforced in Firebase Console, requests may fail without a token.
+    // This catch prevents the whole app from crashing when reCAPTCHA is blocked or init runs twice.
+    console.warn("Firebase App Check init failed", err);
+  }
 }
