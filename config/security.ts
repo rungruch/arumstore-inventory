@@ -24,9 +24,9 @@ export const securityHeaders = [
       // Allow scripts from self, Google APIs, Firebase, and allow 'unsafe-eval' and 'unsafe-inline' for Next.js compatibility
       "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://apis.google.com https://www.gstatic.com https://www.googletagmanager.com https://www.google-analytics.com https://firebasestorage.googleapis.com https://*.firebaseio.com https://*.googleapis.com https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/ data: blob:;",
       // Allow inline styles for UI libraries, Google Fonts
-      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;",
-      // Allow images from self, Firebase, barcodeapi, data, blob
-      "img-src 'self' data: blob: https://firebasestorage.googleapis.com https://barcodeapi.org;",
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://www.gstatic.com;",
+      // Allow images from self, Firebase, barcodeapi, data, blob, and Google (for reCAPTCHA badge)
+      "img-src 'self' data: blob: https://firebasestorage.googleapis.com https://barcodeapi.org https://www.google.com https://www.gstatic.com;",
       // Allow fonts from self and Google Fonts
       "font-src 'self' https://fonts.gstatic.com data:;",
       // Allow connections to self, Google APIs, Firebase, websockets, data, blob, and reCAPTCHA
