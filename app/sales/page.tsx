@@ -2143,35 +2143,123 @@ export default function salesPage() {
                   </td>
                   <td className="p-2 flex-1 font-mono">{data.total_amount.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                     <td className="p-2">
-                    <div className="relative" style={{ width: "120px" }}>
-                      <select
-                        value={data.status}
-                        onChange={(e) => handleStatusChange(
-                        data.transaction_id,
-                        data.status,
-                        e.target.value as OrderStatus
-                        )}
+                    <div className="relative" style={{ width: "140px" }}>
+                      <button
+                        onClick={(e) => {
+                          if (!hasPermission('sales', 'edit')) return;
+                          e.stopPropagation();
+                          const dropdown = document.getElementById(`status-dropdown-${data.transaction_id}`);
+                          
+                          // Close all other status dropdowns
+                          document.querySelectorAll('[id^="status-dropdown-"]').forEach(el => {
+                            if (el.id !== `status-dropdown-${data.transaction_id}`) {
+                              el.classList.add('hidden');
+                            }
+                          });
+
+                          if (dropdown) {
+                            dropdown.classList.toggle('hidden');
+                            
+                            if (!dropdown.classList.contains('hidden')) {
+                              const button = e.currentTarget;
+                              const rect = button.getBoundingClientRect();
+                              
+                              // Calculate position
+                              // Force a reflow to ensure we get correct height
+                              const dropdownHeight = dropdown.offsetHeight || 200;
+                              const spaceBelow = window.innerHeight - rect.bottom;
+                              
+                              let top = rect.bottom + 4;
+                              // If not enough space below and enough space above, position above
+                              if (spaceBelow < dropdownHeight && rect.top > dropdownHeight) {
+                                top = rect.top - dropdownHeight - 4;
+                              }
+
+                              dropdown.style.position = 'fixed';
+                              dropdown.style.top = `${top}px`;
+                              dropdown.style.left = `${rect.left}px`;
+                              dropdown.style.width = `${rect.width}px`;
+
+                              // Add scroll listener to close dropdown on scroll
+                              const scrollHandler = () => {
+                                dropdown.classList.add('hidden');
+                                window.removeEventListener('scroll', scrollHandler, true);
+                                document.removeEventListener('click', clickHandler);
+                              };
+                              
+                              const clickHandler = (event: MouseEvent) => {
+                                if (!dropdown.contains(event.target as Node) && event.target !== e.currentTarget) {
+                                  dropdown.classList.add('hidden');
+                                  document.removeEventListener('click', clickHandler);
+                                  window.removeEventListener('scroll', scrollHandler, true);
+                                }
+                              };
+                              
+                              setTimeout(() => {
+                                document.addEventListener('click', clickHandler);
+                                window.addEventListener('scroll', scrollHandler, true);
+                              }, 0);
+                            }
+                          }
+                        }}
                         disabled={!hasPermission('sales', 'edit')}
-                        className={`w-full px-3 py-2 text-sm appearance-none rounded-md bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 hover:border-gray-400 dark:hover:border-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent shadow-sm transition-colors text-gray-900 dark:text-gray-100 ${data.status === OrderStatus.SHIPPING ? 'text-yellow-600 dark:text-yellow-400' : ''} ${data.status === OrderStatus.APPROVED ? 'text-green-600 dark:text-green-400' : ''} ${data.status === OrderStatus.CANCELLED ? 'text-red-500 dark:text-red-400' : ''} ${!hasPermission('sales', 'edit') ? 'opacity-50 cursor-not-allowed' : ''}`}
-                        style={{ paddingRight: "2.5rem" }}
+                        className={`w-full px-3 py-2 text-sm rounded-lg border transition-all duration-200 flex items-center justify-between
+                          ${data.status === OrderStatus.PENDING ? 'bg-gray-50 dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300' : ''}
+                          ${data.status === OrderStatus.APPROVED ? 'bg-green-50 dark:bg-green-900/30 border-green-300 dark:border-green-700 text-green-700 dark:text-green-400' : ''}
+                          ${data.status === OrderStatus.SHIPPING ? 'bg-yellow-50 dark:bg-yellow-900/30 border-yellow-300 dark:border-yellow-700 text-yellow-700 dark:text-yellow-400' : ''}
+                          ${data.status === OrderStatus.CANCELLED ? 'bg-red-50 dark:bg-red-900/30 border-red-300 dark:border-red-700 text-red-600 dark:text-red-400' : ''}
+                          ${hasPermission('sales', 'edit') ? 'hover:shadow-md cursor-pointer' : 'opacity-50 cursor-not-allowed'}
+                          font-medium shadow-sm`}
                       >
-                      <option value={OrderStatus.PENDING} disabled={!STATUS_TRANSITIONS[data.status as keyof typeof STATUS_TRANSITIONS]?.includes(OrderStatus.PENDING)}>
-                        {OrderStatusDisplay.PENDING}
-                      </option>
-                      <option value={OrderStatus.APPROVED} disabled={!STATUS_TRANSITIONS[data.status as keyof typeof STATUS_TRANSITIONS]?.includes(OrderStatus.APPROVED)}>
-                        {OrderStatusDisplay.APPROVED}
-                      </option>
-                      <option value={OrderStatus.SHIPPING} disabled={!STATUS_TRANSITIONS[data.status as keyof typeof STATUS_TRANSITIONS]?.includes(OrderStatus.SHIPPING)}>
-                        {OrderStatusDisplay.SHIPPING}
-                      </option>
-                      <option value={OrderStatus.CANCELLED} disabled={!STATUS_TRANSITIONS[data.status as keyof typeof STATUS_TRANSITIONS]?.includes(OrderStatus.CANCELLED)}>
-                        {OrderStatusDisplay.CANCELLED}
-                      </option>
-                      </select>
-                      <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-700 dark:text-gray-300">
-                      <svg className="h-4 w-4 fill-current" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
-                        <path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z" />
-                      </svg>
+                        <span>{OrderStatusDisplay[data.status as keyof typeof OrderStatusDisplay]}</span>
+                        {hasPermission('sales', 'edit') && (
+                          <svg className="h-4 w-4 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                          </svg>
+                        )}
+                      </button>
+
+                      {/* Custom Dropdown Menu */}
+                      <div
+                        id={`status-dropdown-${data.transaction_id}`}
+                        className="fixed hidden z-[9999] bg-white dark:bg-gray-800 rounded-lg shadow-xl border border-gray-200 dark:border-gray-600 py-1"
+                      >
+                        {[
+                          { value: OrderStatus.PENDING, label: OrderStatusDisplay.PENDING, color: 'gray' },
+                          { value: OrderStatus.APPROVED, label: OrderStatusDisplay.APPROVED, color: 'green' },
+                          { value: OrderStatus.SHIPPING, label: OrderStatusDisplay.SHIPPING, color: 'yellow' },
+                          { value: OrderStatus.CANCELLED, label: OrderStatusDisplay.CANCELLED, color: 'red' }
+                        ].map((option) => {
+                          const isDisabled = !STATUS_TRANSITIONS[data.status as keyof typeof STATUS_TRANSITIONS]?.includes(option.value);
+                          const isSelected = data.status === option.value;
+                          
+                          return (
+                            <button
+                              key={option.value}
+                              onClick={() => {
+                                if (!isDisabled) {
+                                  handleStatusChange(data.transaction_id, data.status, option.value);
+                                  document.getElementById(`status-dropdown-${data.transaction_id}`)?.classList.add('hidden');
+                                }
+                              }}
+                              disabled={isDisabled}
+                              className={`w-full px-4 py-2.5 text-sm text-left transition-all duration-150 flex items-center gap-2
+                                ${isDisabled ? 'opacity-40 cursor-not-allowed bg-gray-50 dark:bg-gray-700/50' : 'cursor-pointer'}
+                                ${!isDisabled && option.color === 'gray' ? 'hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300' : ''}
+                                ${!isDisabled && option.color === 'green' ? 'hover:bg-green-50 dark:hover:bg-green-900/30 text-green-700 dark:text-green-400' : ''}
+                                ${!isDisabled && option.color === 'yellow' ? 'hover:bg-yellow-50 dark:hover:bg-yellow-900/30 text-yellow-700 dark:text-yellow-400' : ''}
+                                ${!isDisabled && option.color === 'red' ? 'hover:bg-red-50 dark:hover:bg-red-900/30 text-red-600 dark:text-red-400' : ''}
+                                ${isSelected ? 'bg-blue-50 dark:bg-blue-900/30' : ''}`}
+                            >
+                              {isSelected && (
+                                <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                                  <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                                </svg>
+                              )}
+                              <span className={`${isSelected ? 'font-semibold' : ''}`}>{option.label}</span>
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
                     </td>
