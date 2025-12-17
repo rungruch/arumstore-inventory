@@ -47,12 +47,13 @@ if (typeof window !== "undefined") {
   // - In dev, use debug token mode (no reCAPTCHA challenge) to avoid browser tracking prevention issues.
   // - In prod, use reCAPTCHA v3 unless debug mode is explicitly enabled via env.
   const isDev = APP_ENV === "dev";
-  const forceDebug = "true";
+  const forceDebug = process.env.NEXT_PUBLIC_FIREBASE_APPCHECK_DEBUG === "true";
   const enableDebug = isDev || forceDebug;
 
   if (enableDebug) {
     // If a specific token is provided, use it. Otherwise `true` makes the SDK generate one and print it.
-    (window as any).FIREBASE_APPCHECK_DEBUG_TOKEN = true;
+    (window as any).FIREBASE_APPCHECK_DEBUG_TOKEN =
+      process.env.NEXT_PUBLIC_FIREBASE_APPCHECK_DEBUG_TOKEN || true;
     if (isDev) {
       // Avoid noisy prod logs.
       console.log("Firebase App Check: debug mode enabled");
