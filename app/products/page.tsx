@@ -1,9 +1,9 @@
 "use client";
 
-import { getAllActiveProducts, deleteProductById } from "@/app/firebase/firestore";
+import { getAllActiveProducts, deleteProductById, generateRandomAdjustTransactionId, createAdjustStockTransaction } from "@/app/firebase/firestore";
 import { useState, useEffect, useMemo } from "react";
 import FlexTable from "@/components/FlexTable";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Table2, Grid3x3 } from "lucide-react";
 import AddProductPopup from "@/components/AddProduct";
 import Image from "next/image";
 import { NavigationLink } from "@/components/providers/navigation-link";
@@ -31,6 +31,8 @@ export default function ProductPage() {
   const [loading, setLoading] = useState(false); // Loading state
   const [pageSize, setPageSize] = useState(10); // Default page size is 10
   const [trigger, setTrigger] = useState(false);
+  const [viewMode, setViewMode] = useState<'table' | 'spreadsheet'>('table'); // View mode toggle
+  const [editingStock, setEditingStock] = useState<{ [key: string]: string }>({}); // Track editing states
   const [selectedStock, setSelectedStock] = useState<{
     productId: string;
     productName: string;
@@ -39,7 +41,8 @@ export default function ProductPage() {
     pendingStocks: Record<string, number>;
     buyPrice: number;
   } | null>(null);
-    const { hasPermission } = useAuth(); // Get hasPermission from AuthContext
+    const { hasPermission, currentUser } = useAuth(); // Get hasPermission from AuthContext
+    const userName = currentUser?.displayName || currentUser?.email || "UNKNOWN";
     const [modalState, setModalState] = useState<ModalState>({
       isOpen: false,
       title: "",
@@ -91,12 +94,17 @@ export default function ProductPage() {
     });
   }, [allProducts, search]);
 
-  // Paginated data for display
+  // Paginated data for table view
   const paginatedData = useMemo(() => {
     const startIndex = (currentPage - 1) * pageSize;
     const endIndex = startIndex + pageSize;
     return filteredProducts.slice(startIndex, endIndex);
   }, [filteredProducts, currentPage, pageSize]);
+
+  // All filtered data for spreadsheet view (no pagination)
+  const spreadsheetData = useMemo(() => {
+    return filteredProducts;
+  }, [filteredProducts]);
 
   // Total data count for pagination
   const totalData = filteredProducts.length;
@@ -179,6 +187,41 @@ export default function ProductPage() {
     }));
   };
 
+  const handleStockEdit = async (productId: string, newStock: number) => {
+    try {
+      const product = allProducts.find(p => p.id === productId);
+      if (!product) return;
+
+      const currentStock = product.stocks?.['คลังสินค้าหลัก'] || 0;
+      const adjustQuantity = newStock; // Set to new stock amount directly
+
+      // Create adjustment transaction
+      await createAdjustStockTransaction(
+        await generateRandomAdjustTransactionId(),
+        {
+          productId: productId,
+          sku: product.sku,
+          quantity: adjustQuantity,
+          newBuyPrice: product.price.buy_price
+        },
+        'คลังสินค้าหลัก',
+        'ปรับสต็อกผ่านหน้าสเปรดชีต',
+        userName,
+        userName
+      );
+
+      setTrigger(!trigger); // Refresh the product list
+      setEditingStock(prev => {
+        const newState = { ...prev };
+        delete newState[productId];
+        return newState;
+      });
+    } catch (error) {
+      console.error("Error updating stock:", error);
+      alert('เกิดข้อผิดพลาดในการปรับสต็อก');
+    }
+  };
+
   const handleDeleteProduct = async (sku: string) => {
     try {
       // Find the product ID from the SKU
@@ -214,26 +257,53 @@ export default function ProductPage() {
   message={modalState.message}
   onConfirm={() => handleDeleteProduct(modalState.sku)}
 />
-    <div className="container mx-auto p-3 sm:p-5 min-h-screen bg-gray-50 dark:bg-zinc-900">
+    <div className="mx-auto p-3 sm:p-5 min-h-screen bg-gray-50 dark:bg-zinc-900">
       <div className="flex flex-col items-start mb-4 sm:mb-6">
         <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white mb-2">สินค้า</h1>
         <h2 className="text-base sm:text-lg font-semibold text-gray-700 dark:text-gray-300">จำนวน {totalData} รายการ</h2>
       </div>
       {/* Search and Add */}
       <div className="flex flex-col sm:flex-row gap-4 sm:justify-between sm:items-center mb-4 sm:mb-6">
-        <input
-          type="text"
-          placeholder="ค้นหาโดยชื่อสินค้า"
-          className="border border-gray-200 dark:border-zinc-700 p-3 rounded-lg w-full sm:w-1/2 lg:w-1/3 bg-white dark:bg-zinc-800 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:ring-2 focus:ring-slate-500 dark:focus:ring-slate-400 focus:border-transparent shadow-sm hover:shadow-md transition-all duration-200"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              handleSearch();
-            }
-          }}
-        />
+        <div className="flex flex-col sm:flex-row gap-4 flex-1">
+          <input
+            type="text"
+            placeholder="ค้นหาโดยชื่อสินค้า"
+            className="border border-gray-200 dark:border-zinc-700 p-3 rounded-lg w-full sm:w-1/2 lg:w-1/3 bg-white dark:bg-zinc-800 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:ring-2 focus:ring-slate-500 dark:focus:ring-slate-400 focus:border-transparent shadow-sm hover:shadow-md transition-all duration-200"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                handleSearch();
+              }
+            }}
+          />
+          {/* View Toggle */}
+          <div className="flex gap-2 bg-gray-100 dark:bg-zinc-700 p-1 rounded-lg">
+            <button
+              onClick={() => setViewMode('table')}
+              className={`flex items-center gap-2 px-4 py-2 rounded-md transition-all duration-200 ${
+                viewMode === 'table'
+                  ? 'bg-white dark:bg-zinc-800 text-slate-700 dark:text-white shadow-sm'
+                  : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
+              }`}
+            >
+              <Table2 size={18} />
+              <span className="text-sm font-medium">ตาราง</span>
+            </button>
+            <button
+              onClick={() => setViewMode('spreadsheet')}
+              className={`flex items-center gap-2 px-4 py-2 rounded-md transition-all duration-200 ${
+                viewMode === 'spreadsheet'
+                  ? 'bg-white dark:bg-zinc-800 text-slate-700 dark:text-white shadow-sm'
+                  : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
+              }`}
+            >
+              <Grid3x3 size={18} />
+              <span className="text-sm font-medium">สเปรดชีต</span>
+            </button>
+          </div>
+        </div>
         {hasPermission('products', 'create') && (
           <div className="flex flex-col sm:flex-row gap-2">
             <button
@@ -250,7 +320,7 @@ export default function ProductPage() {
             </button>
             <NavigationLink
               href="/products/stock-management"
-              className="text-white py-3 px-4 sm:px-6 rounded-lg bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 dark:from-blue-700 dark:to-blue-800 dark:hover:from-blue-800 dark:hover:to-blue-900 transition-all duration-300 shadow-lg hover:shadow-xl transform hover:scale-105 font-semibold tracking-wide text-sm sm:text-base whitespace-nowrap"
+              className="text-white flex items-center justify-center py-3 px-4 sm:px-6 rounded-lg bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 dark:from-blue-700 dark:to-blue-800 dark:hover:from-blue-800 dark:hover:to-blue-900 transition-all duration-300 shadow-lg hover:shadow-xl transform hover:scale-105 font-semibold tracking-wide text-sm sm:text-base whitespace-nowrap"
             >
               จัดการสต็อก
             </NavigationLink>
@@ -275,6 +345,9 @@ export default function ProductPage() {
               />
             </div>
           )}
+          
+          {/* Conditional Rendering based on viewMode */}
+          {viewMode === 'table' ? (
           <div className="bg-white dark:bg-zinc-800 rounded-lg shadow-lg overflow-hidden">
             <FlexTable
               datas={paginatedData}
@@ -541,10 +614,171 @@ export default function ProductPage() {
             )}
           />
           </div>
+          ) : (
+            /* Spreadsheet View */
+            <div className="bg-white dark:bg-zinc-800 rounded-lg shadow-lg overflow-hidden">
+              <div className="overflow-x-auto overflow-y-auto" style={{ maxHeight: 'calc(100vh - 280px)' }}>
+              <table className="min-w-full divide-y divide-gray-200 dark:divide-zinc-700">
+                <thead className="bg-gray-50 dark:bg-zinc-700 sticky top-0">
+                  <tr>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 dark:text-gray-200 uppercase tracking-wider border-r border-gray-200 dark:border-zinc-600">
+                      #
+                    </th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 dark:text-gray-200 uppercase tracking-wider border-r border-gray-200 dark:border-zinc-600 min-w-[100px]">
+                      รหัสสินค้า
+                    </th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 dark:text-gray-200 uppercase tracking-wider border-r border-gray-200 dark:border-zinc-600 min-w-[250px]">
+                      ชื่อสินค้า
+                    </th>
+                    <th className="px-4 py-3 text-right text-xs font-semibold text-gray-700 dark:text-gray-200 uppercase tracking-wider border-r border-gray-200 dark:border-zinc-600 min-w-[120px]">
+                      ราคาซื้อ
+                    </th>
+                    <th className="px-4 py-3 text-right text-xs font-semibold text-gray-700 dark:text-gray-200 uppercase tracking-wider border-r border-gray-200 dark:border-zinc-600 min-w-[120px]">
+                      ราคาขาย
+                    </th>
+                    <th className="px-4 py-3 text-right text-xs font-semibold text-gray-700 dark:text-gray-200 uppercase tracking-wider bg-blue-50 dark:bg-blue-900/20 border-r border-gray-200 dark:border-zinc-600 min-w-[150px]">
+                      สต็อก (คลังหลัก)
+                    </th>
+                    <th className="px-4 py-3 text-right text-xs font-semibold text-gray-700 dark:text-gray-200 uppercase tracking-wider border-r border-gray-200 dark:border-zinc-600">
+                      รวมทุกคลัง
+                    </th>
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 uppercase tracking-wider min-w-[100px]">
+                      จัดการ
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="bg-white dark:bg-zinc-800 divide-y divide-gray-200 dark:divide-zinc-700">
+                  {spreadsheetData.map((product, index) => {
+                    const mainWarehouseStock = product.stocks?.['คลังสินค้าหลัก'] || 0;
+                    const totalStock = Object.values(product.stocks as Record<string, number>).reduce((a, b) => a + b, 0);
+                    const isEditing = editingStock[product.id] !== undefined;
+                    
+                    return (
+                      <tr key={product.id} className="hover:bg-gray-50 dark:hover:bg-zinc-700/50 transition-colors">
+                        <td className="px-4 py-3 text-sm text-gray-600 dark:text-gray-300 border-r border-gray-200 dark:border-zinc-600">
+                          {index + 1}
+                        </td>
+                        <td className="px-4 py-3 text-sm font-mono text-gray-700 dark:text-gray-300 border-r border-gray-200 dark:border-zinc-600">
+                          {product.sku}
+                        </td>
+                        <td className="px-4 py-3 border-r border-gray-200 dark:border-zinc-600">
+                          <div className="flex flex-col">
+                            <span className="text-sm font-medium text-gray-900 dark:text-white truncate max-w-[300px]">
+                              {product.name}
+                            </span>
+                            {product.description && (
+                              <span className="text-xs text-gray-500 dark:text-gray-400 truncate max-w-[300px]">
+                                {product.description}
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 text-sm text-right font-mono text-gray-700 dark:text-gray-300 border-r border-gray-200 dark:border-zinc-600">
+                          {product.price.buy_price.toLocaleString()}
+                        </td>
+                        <td className="px-4 py-3 text-sm text-right font-mono text-gray-700 dark:text-gray-300 border-r border-gray-200 dark:border-zinc-600">
+                          {product.price.sell_price.toLocaleString()}
+                        </td>
+                        <td className="px-4 py-3 bg-blue-50 dark:bg-blue-900/10 border-r border-gray-200 dark:border-zinc-600">
+                          {hasPermission('products', 'edit') ? (
+                            <div className="flex items-center justify-end gap-2">
+                              {isEditing ? (
+                                <>
+                                  <input
+                                    type="number"
+                                    value={editingStock[product.id]}
+                                    onChange={(e) => setEditingStock(prev => ({
+                                      ...prev,
+                                      [product.id]: e.target.value
+                                    }))}
+                                    className="w-24 px-2 py-1 text-sm text-right border border-blue-300 dark:border-blue-600 rounded focus:ring-2 focus:ring-blue-500 dark:bg-zinc-700 dark:text-white"
+                                    autoFocus
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter') {
+                                        handleStockEdit(product.id, Number(editingStock[product.id]));
+                                      } else if (e.key === 'Escape') {
+                                        setEditingStock(prev => {
+                                          const newState = { ...prev };
+                                          delete newState[product.id];
+                                          return newState;
+                                        });
+                                      }
+                                    }}
+                                  />
+                                  <button
+                                    onClick={() => handleStockEdit(product.id, Number(editingStock[product.id]))}
+                                    className="px-2 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors"
+                                  >
+                                    ✓
+                                  </button>
+                                  <button
+                                    onClick={() => setEditingStock(prev => {
+                                      const newState = { ...prev };
+                                      delete newState[product.id];
+                                      return newState;
+                                    })}
+                                    className="px-2 py-1 text-xs bg-gray-400 text-white rounded hover:bg-gray-500 transition-colors"
+                                  >
+                                    ✕
+                                  </button>
+                                </>
+                              ) : (
+                                <>
+                                  <span className="text-sm font-semibold text-gray-900 dark:text-white">
+                                    {mainWarehouseStock.toLocaleString()}
+                                  </span>
+                                  <button
+                                    onClick={() => setEditingStock(prev => ({
+                                      ...prev,
+                                      [product.id]: mainWarehouseStock.toString()
+                                    }))}
+                                    className="px-2 py-1 text-xs bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 rounded hover:bg-blue-200 dark:hover:bg-blue-900/50 transition-colors"
+                                  >
+                                    แก้ไข
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-sm font-semibold text-gray-900 dark:text-white block text-right">
+                              {mainWarehouseStock.toLocaleString()}
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-sm text-right font-mono border-r border-gray-200 dark:border-zinc-600">
+                          <span className={`font-semibold ${
+                            totalStock <= 0
+                              ? 'text-red-600 dark:text-red-400'
+                              : totalStock < 5
+                                ? 'text-amber-600 dark:text-amber-400'
+                                : 'text-green-600 dark:text-green-400'
+                          }`}>
+                            {totalStock.toLocaleString()}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-center">
+                          <div className="flex items-center justify-center gap-2">
+                            <NavigationLink
+                              href={`/products/details?psku=${product.id}`}
+                              className="px-3 py-1 text-xs bg-gray-100 dark:bg-zinc-700 text-gray-700 dark:text-gray-300 rounded hover:bg-gray-200 dark:hover:bg-zinc-600 transition-colors"
+                            >
+                              ดูรายละเอียด
+                            </NavigationLink>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
-      {/* Pagination */}
+      {/* Pagination - Only show for table view */}
+      {viewMode === 'table' && (
       <div className="flex flex-col sm:flex-row justify-between items-center mt-6 p-4 bg-white dark:bg-zinc-800 rounded-lg shadow-sm border border-gray-100 dark:border-zinc-700 gap-4">
         <div className="flex items-center space-x-3">
           <span className="text-sm font-medium text-gray-700 dark:text-gray-300">แถว/หน้า:</span>
@@ -586,6 +820,7 @@ export default function ProductPage() {
           </button>
         </div>
       </div>
+      )}
       {selectedStock && (
         <StockDetailsPopup
           productId={selectedStock.productId}
