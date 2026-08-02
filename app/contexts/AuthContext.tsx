@@ -4,13 +4,18 @@ import { createContext, useState, useContext, useEffect, ReactNode, useMemo } fr
 import { 
   onAuthStateChanged, 
   signInWithEmailAndPassword, 
-  signOut as firebaseSignOut 
+  signOut as firebaseSignOut,
+  User as FirebaseAuthUser,
 } from 'firebase/auth';
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, getDoc, Timestamp } from 'firebase/firestore';
 import { auth, db } from '@/app/firebase/clientApp';
 import { User } from '@/app/firebase/interfaces';
 import { useRouter } from 'next/navigation';
-import { trackUserActivity, updateLastLogin } from '@/lib/auth-utils';
+import {
+  getDemoAdminPermissions,
+  trackUserActivity,
+  updateLastLogin,
+} from '@/lib/auth-utils';
 
 interface AuthContextType {
   currentUser: User | null;
@@ -30,6 +35,33 @@ const PUBLIC_PAGES = [
 ];
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+function toDemoAdminUser(
+  firebaseUser: FirebaseAuthUser,
+  storedUser: User | null,
+): User {
+  const now = Timestamp.now();
+
+  return {
+    ...(storedUser ?? {}),
+    uid: firebaseUser.uid,
+    email: firebaseUser.email ?? storedUser?.email ?? '',
+    displayName:
+      firebaseUser.displayName?.trim() ||
+      storedUser?.displayName ||
+      firebaseUser.email?.split('@')[0] ||
+      'Demo user',
+    // The experimental app intentionally treats every authenticated user as an
+    // administrator. Firebase Security Rules remain the real data boundary.
+    role: 'admin',
+    permissions: getDemoAdminPermissions(),
+    lastLogin: storedUser?.lastLogin ?? now,
+    created_date: storedUser?.created_date ?? now,
+    updated_date: storedUser?.updated_date ?? now,
+    provider:
+      storedUser?.provider ?? firebaseUser.providerData[0]?.providerId ?? 'unknown',
+  };
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
@@ -81,7 +113,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(true);
       try {
         const userData = await fetchUserData(firebaseUser.uid);
-        setCurrentUser(userData);
+        setCurrentUser(toDemoAdminUser(firebaseUser, userData));
       } catch (error) {
         console.error('Error refreshing user data:', error);
       } finally {
@@ -96,7 +128,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (firebaseUser) {
           // Fetch user data from Firestore with retry logic
           const userData = await fetchUserData(firebaseUser.uid);
-          setCurrentUser(userData);
+          setCurrentUser(toDemoAdminUser(firebaseUser, userData));
           
           // Track auth state change as activity
           await trackUserActivity(firebaseUser.uid, 'auth_state_change', {
@@ -104,9 +136,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             state: 'logged_in'
           });
           
-          if (!userData) {
-            console.warn('User authenticated but no Firestore document found');
-          }
         } else {
           setCurrentUser(null);
           
@@ -165,15 +194,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const hasPermission = (
-    module: keyof User['permissions'], 
-    action: keyof User['permissions'][keyof User['permissions']]
+    _module: keyof User['permissions'],
+    _action: keyof User['permissions'][keyof User['permissions']]
   ): boolean => {
-    if (!currentUser) return false;
-    // Check if permissions exist at all
-    if (!currentUser.permissions) return false;
-    // Check if the module exists before trying to access the action
-    if (!currentUser.permissions[module]) return false;
-    return currentUser.permissions[module][action];
+    return currentUser?.role === 'admin';
   };
 
   const value = useMemo(() => ({

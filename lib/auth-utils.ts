@@ -1,5 +1,57 @@
 import { doc, setDoc, serverTimestamp, collection, addDoc, getDoc } from "firebase/firestore";
 import { db } from '@/app/firebase/clientApp';
+import type { User } from '@/app/firebase/interfaces';
+
+const DEMO_ADMIN_MODULES = [
+  'dashboard',
+  'sales',
+  'products',
+  'customers',
+  'purchases',
+  'finance',
+  'users',
+  'settings',
+];
+
+/**
+ * Full access for the isolated experimental demo only. Do not use this policy
+ * in the production Firebase project.
+ */
+export function getDemoAdminPermissions(): User['permissions'] {
+  return Object.fromEntries(
+    DEMO_ADMIN_MODULES.map((module) => [
+      module,
+      { view: true, create: true, edit: true, delete: true },
+    ]),
+  );
+}
+
+export async function upsertDemoAdminUser(user: {
+  uid: string;
+  email: string;
+  displayName: string;
+  provider: string;
+}): Promise<void> {
+  const userRef = doc(db, 'users', user.uid);
+  const existingUser = await getDoc(userRef);
+
+  await setDoc(
+    userRef,
+    {
+      uid: user.uid,
+      email: user.email,
+      displayName: user.displayName,
+      role: 'admin',
+      permissions: getDemoAdminPermissions(),
+      provider: user.provider,
+      lastLogin: serverTimestamp(),
+      lastLoginMethod: 'google',
+      updated_date: serverTimestamp(),
+      ...(existingUser.exists() ? {} : { created_date: serverTimestamp() }),
+    },
+    { merge: true },
+  );
+}
 
 /**
  * Updates the last login timestamp for a user
