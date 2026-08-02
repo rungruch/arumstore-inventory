@@ -1,15 +1,10 @@
 import type { FirebaseOptions } from "firebase/app";
 
-type FirebaseEnvironmentVariable =
-  | "NEXT_PUBLIC_FIREBASE_API_KEY"
-  | "NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN"
-  | "NEXT_PUBLIC_FIREBASE_PROJECT_ID"
-  | "NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET"
-  | "NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID"
-  | "NEXT_PUBLIC_FIREBASE_APP_ID";
-
-function getRequiredEnvironmentVariable(name: FirebaseEnvironmentVariable): string {
-  const value = process.env[name]?.trim();
+function getRequiredEnvironmentVariable(
+  name: string,
+  rawValue: string | undefined,
+): string {
+  const value = rawValue?.trim();
 
   if (!value) {
     throw new Error(
@@ -28,14 +23,32 @@ function getRequiredEnvironmentVariable(name: FirebaseEnvironmentVariable): stri
  */
 export function getFirebaseConfig(): FirebaseOptions {
   return {
-    apiKey: getRequiredEnvironmentVariable("NEXT_PUBLIC_FIREBASE_API_KEY"),
-    authDomain: getRequiredEnvironmentVariable("NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN"),
-    projectId: getRequiredEnvironmentVariable("NEXT_PUBLIC_FIREBASE_PROJECT_ID"),
-    storageBucket: getRequiredEnvironmentVariable("NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET"),
+    // Keep these references explicit. Next.js only embeds NEXT_PUBLIC_* values
+    // in browser bundles when their names are statically known at build time.
+    apiKey: getRequiredEnvironmentVariable(
+      "NEXT_PUBLIC_FIREBASE_API_KEY",
+      process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
+    ),
+    authDomain: getRequiredEnvironmentVariable(
+      "NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN",
+      process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
+    ),
+    projectId: getRequiredEnvironmentVariable(
+      "NEXT_PUBLIC_FIREBASE_PROJECT_ID",
+      process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+    ),
+    storageBucket: getRequiredEnvironmentVariable(
+      "NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET",
+      process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
+    ),
     messagingSenderId: getRequiredEnvironmentVariable(
       "NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID",
+      process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
     ),
-    appId: getRequiredEnvironmentVariable("NEXT_PUBLIC_FIREBASE_APP_ID"),
+    appId: getRequiredEnvironmentVariable(
+      "NEXT_PUBLIC_FIREBASE_APP_ID",
+      process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+    ),
     measurementId: process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID?.trim(),
   };
 }
