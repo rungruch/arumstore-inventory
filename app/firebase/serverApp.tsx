@@ -6,23 +6,13 @@ import { headers } from "next/headers";
 import { initializeServerApp } from "firebase/app";
 
 import { getAuth } from "firebase/auth";
-
-
-const firebaseConfig = {
-  apiKey: "AIzaSyDak0XH1Fu6N8a21zyUZm2BbpOuajZST4s",
-  authDomain: "arumstore-inventory.firebaseapp.com",
-  projectId: "arumstore-inventory",
-  storageBucket: "arumstore-inventory.firebasestorage.app",
-  messagingSenderId: "1049773607158",
-  appId: "1:1049773607158:web:508a5d0d32bf60163ac4d7",
-  measurementId: "G-BPJSSK3SX0"
-};
+import { getFirebaseConfig } from "./config";
 
 export async function getAuthenticatedAppForUser() {
   const idToken = (await headers()).get("Authorization")?.split("Bearer ")[1];
   
   const firebaseServerApp = initializeServerApp(
-    firebaseConfig,
+    getFirebaseConfig(),
     idToken
       ? {
           authIdToken: idToken,
